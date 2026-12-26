@@ -12,9 +12,21 @@ import 'qr_identity.dart';
 import 'qr_scan_page.dart';
 import 'sibionics_protocol.dart';
 
-void main() => runApp(const MaterialApp(
+void main() => runApp(MaterialApp(
       title: 'Juggluco4iOS',
-      home: ScanPage(),
+      themeMode: ThemeMode.dark,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.teal, brightness: Brightness.dark),
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFF101114),
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.teal, brightness: Brightness.dark),
+      ),
+      home: const ScanPage(),
     ));
 
 class ScanPage extends StatefulWidget {
@@ -30,14 +42,27 @@ class _ScanPageState extends State<ScanPage> {
   final qrCtl = TextEditingController();
   QrIdentity? identity;
   String qrMessage = '';
+  String status = '';
+  StreamSubscription<BluetoothAdapterState>? adapterSub;
 
   @override
   void initState() {
     super.initState();
     loadQr();
     sub = FlutterBluePlus.scanResults.listen((r) {
-      final list = r.where((x) => x.device.platformName.isNotEmpty).toList();
+      final list = r.toList();
       if (mounted) setState(() => results = list);
+    });
+    adapterSub = FlutterBluePlus.adapterState.listen((st) {
+      if (!mounted) return;
+      if (st == BluetoothAdapterState.on) {
+        if (!scanning) scan();
+      } else if (st == BluetoothAdapterState.unauthorized) {
+        setState(() => status =
+            'BLUETOOTH İZNİ YOK. Ayarlar → Gizlilik ve Güvenlik → Bluetooth → Juggluco4iOS\'u aç.');
+      } else if (st == BluetoothAdapterState.off) {
+        setState(() => status = 'Bluetooth kapalı. Denetim Merkezi\'nden aç.');
+      }
     });
   }
 
@@ -64,19 +89,62 @@ class _ScanPageState extends State<ScanPage> {
     });
   }
 
+  String nameOf(ScanResult r) => r.device.platformName.isNotEmpty
+      ? r.device.platformName
+      : r.advertisementData.advName;
+
+  bool hasFf30(ScanResult r) =>
+      r.advertisementData.serviceUuids.any((g) => g == Guid('ff30'));
+
+  bool hasSibMfg(ScanResult r) =>
+      r.advertisementData.manufacturerData.containsKey(0x55AA);
+
   bool isMatch(ScanResult r) =>
-      identity != null && identity!.matchesAdvertisedName(r.device.platformName);
+      identity != null && identity!.matchesAdvertisedName(nameOf(r));
 
   Future<void> scan() async {
-    setState(() => scanning = true);
-    await FlutterBluePlus.startScan(timeout: const Duration(seconds: 12));
-    await Future.delayed(const Duration(seconds: 12));
-    if (mounted) setState(() => scanning = false);
+    setState(() {
+      scanning = true;
+      status = 'Bluetooth durumu kontrol ediliyor...';
+      results = [];
+    });
+    try {
+      var st = FlutterBluePlus.adapterStateNow;
+      if (st == BluetoothAdapterState.unknown) {
+        st = await FlutterBluePlus.adapterState
+            .where((x) => x != BluetoothAdapterState.unknown)
+            .first
+            .timeout(const Duration(seconds: 6));
+      }
+      if (st == BluetoothAdapterState.unauthorized) {
+        setState(() => status =
+            'BLUETOOTH İZNİ YOK. Ayarlar → Gizlilik ve Güvenlik → Bluetooth → Juggluco4iOS\'u aç.');
+        return;
+      }
+      if (st != BluetoothAdapterState.on) {
+        setState(() => status = 'Bluetooth kapalı veya hazır değil (durum: $st). Denetim Merkezi\'nden aç.');
+        return;
+      }
+      setState(() => status = 'Taranıyor (15 sn)... durum: $st');
+      await FlutterBluePlus.startScan(timeout: const Duration(seconds: 15));
+      await FlutterBluePlus.isScanning
+          .where((x) => x == false)
+          .first
+          .timeout(const Duration(seconds: 25));
+      if (mounted) {
+        setState(() => status = 'Tarama bitti. ${results.length} cihaz bulundu.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => status = 'HATA: $e');
+    } finally {
+      if (mounted) setState(() => scanning = false);
+    }
   }
 
   @override
   void dispose() {
     sub?.cancel();
+    adapterSub?.cancel();
     FlutterBluePlus.stopScan();
     super.dispose();
   }
@@ -84,8 +152,10 @@ class _ScanPageState extends State<ScanPage> {
   @override
   Widget build(BuildContext context) {
     final sorted = [...results]..sort((a, b) {
-        final ma = isMatch(a) ? 0 : 1;
-        final mb = isMatch(b) ? 0 : 1;
+        int rank(ScanResult r) =>
+            isMatch(r) ? 0 : ((hasFf30(r) || hasSibMfg(r)) ? 1 : 2);
+        final ma = rank(a);
+        final mb = rank(b);
         if (ma != mb) return ma.compareTo(mb);
         return b.rssi.compareTo(a.rssi);
       });
@@ -131,24 +201,36 @@ class _ScanPageState extends State<ScanPage> {
           padding: const EdgeInsets.all(12),
           child: ElevatedButton(
             onPressed: scanning ? null : scan,
-            child: Text(scanning ? 'Taranıyor...' : 'Taramayı Başlat'),
+            child: Text(scanning ? 'Taranıyor...' : 'Yeniden Tara'),
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(status.isEmpty ? '${results.length} cihaz bulundu' : '$status  (${results.length} cihaz)'),
         ),
         Expanded(
           child: ListView(
             children: sorted
                 .map((r) => ListTile(
-                      leading: Icon(isMatch(r) ? Icons.check_circle : Icons.bluetooth,
-                          color: isMatch(r) ? Colors.green : null),
-                      title: Text(r.device.platformName),
+                      leading: Icon(
+                          isMatch(r)
+                              ? Icons.check_circle
+                              : ((hasFf30(r) || hasSibMfg(r)) ? Icons.sensors : Icons.bluetooth),
+                          color: isMatch(r) || hasFf30(r) || hasSibMfg(r) ? Colors.green : null),
+                      title: Text(nameOf(r).isEmpty ? '(isimsiz)' : nameOf(r)),
                       subtitle: Text(
-                          '${isMatch(r) ? "QR ile eşleşti  |  " : ""}${r.device.remoteId}  |  RSSI ${r.rssi}'),
+                          '${isMatch(r) ? "QR ile eşleşti  |  " : ""}${hasFf30(r) ? "FF30 servisi VAR  |  " : ""}${hasSibMfg(r) ? "Sibionics olabilir  |  " : ""}${r.device.remoteId}  |  RSSI ${r.rssi}'
+                          '${r.advertisementData.serviceUuids.isEmpty ? "" : "\nservis: ${r.advertisementData.serviceUuids.join(", ")}"}'),
+                      isThreeLine: r.advertisementData.serviceUuids.isNotEmpty,
                       onTap: () {
                         FlutterBluePlus.stopScan();
                         Navigator.push(
                             context,
                             MaterialPageRoute(
-                                builder: (_) => SensorPage(device: r.device)));
+                                builder: (_) => SensorPage(device: r.device)))
+                            .then((_) {
+                          if (mounted && !scanning) scan();
+                        });
                       },
                     ))
                 .toList(),
