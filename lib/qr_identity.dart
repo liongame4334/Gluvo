@@ -1,12 +1,14 @@
 /// JugglucoNG SibionicsRegistry.kt QR cozumlemesinin (GS1 EU, tek parca sensor) Dart karsiligi.
+/// Ek: QR'in altindaki seri numarasi da kabul edilir.
 class QrIdentity {
   static const String _magic = '0697283164';
 
-  final String qrName; // 16 karakterlik yerel ad
+  final String qrName; // yerel ad
   final String shortView; // son 11 karakter (sensor "kisa adi")
   final String? batch; // AI(10) parti no, BLE ad takma adi olarak kullanilir
+  final bool serialOnly; // sadece QR altindaki seri no girildi
 
-  QrIdentity(this.qrName, this.shortView, this.batch);
+  QrIdentity(this.qrName, this.shortView, this.batch, {this.serialOnly = false});
 
   static String normalize(String? s) => (s ?? '')
       .trim()
@@ -25,9 +27,24 @@ class QrIdentity {
         .join();
   }
 
+  /// QR'in altindaki seri numarasi (ornek: 46HU804EBJ4 veya "SN: 46HU804EBJ4").
+  static QrIdentity? _fromSerial(String? raw) {
+    final tokens = (raw ?? '')
+        .trim()
+        .split(RegExp(r'[\s:;,]+'))
+        .map(normalize)
+        .where((t) => t.length >= 8 && t.length <= 20)
+        .toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    if (tokens.isEmpty) return null;
+    final name = tokens.first;
+    final shortView = name.length > 11 ? name.substring(name.length - 11) : name;
+    return QrIdentity(name, shortView, null, serialOnly: true);
+  }
+
   static QrIdentity? parse(String? raw) {
     final p = _clean(raw);
-    if (!p.contains(_magic) || p.length < 50) return null;
+    if (!p.contains(_magic) || p.length < 50) return _fromSerial(raw);
     String name16;
     if (p.length < 65) {
       final endLen = p.length - 49;
@@ -65,7 +82,7 @@ class QrIdentity {
     if (name.length >= 8 && shortView.length >= 8 && name.endsWith(shortView.substring(0, 4))) {
       return true;
     }
-    if (name.length >= 6) {
+    if (name.length >= 6 && shortView.length >= 6) {
       final last6 = shortView.substring(shortView.length - 6);
       if (name == shortView ||
           shortView.contains(name) ||

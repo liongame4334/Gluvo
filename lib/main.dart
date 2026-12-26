@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nightscout.dart';
 import 'qr_identity.dart';
+import 'qr_scan_page.dart';
 import 'sibionics_protocol.dart';
 
 void main() => runApp(const MaterialApp(
@@ -47,7 +48,7 @@ class _ScanPageState extends State<ScanPage> {
     setState(() {
       qrCtl.text = raw;
       identity = QrIdentity.parse(raw);
-      qrMessage = raw.isEmpty ? '' : (identity == null ? 'QR metni tanınmadı' : 'Sensör: ${identity!.shortView}');
+      qrMessage = raw.isEmpty ? '' : (identity == null ? 'Metin tanınmadı' : (identity!.serialOnly ? 'Seri no kabul edildi: ${identity!.shortView}' : 'Sensör: ${identity!.shortView}'));
     });
   }
 
@@ -59,7 +60,7 @@ class _ScanPageState extends State<ScanPage> {
       identity = id;
       qrMessage = qrCtl.text.trim().isEmpty
           ? ''
-          : (id == null ? 'QR metni tanınmadı' : 'Sensör: ${id.shortView}');
+          : (id == null ? 'Metin tanınmadı' : (id.serialOnly ? 'Seri no kabul edildi: ${id.shortView}' : 'Sensör: ${id.shortView}'));
     });
   }
 
@@ -97,10 +98,28 @@ class _ScanPageState extends State<ScanPage> {
             controller: qrCtl,
             maxLines: 2,
             decoration: const InputDecoration(
-              labelText: 'Sensör QR metni (kutudaki QR, kopyala-yapıştır)',
+              labelText: 'QR metni veya QR altındaki seri no',
               border: OutlineInputBorder(),
             ),
             onChanged: (_) => saveQr(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('Kamerayla Oku'),
+              onPressed: () async {
+                final v = await Navigator.push<String>(
+                    context, MaterialPageRoute(builder: (_) => const QrScanPage()));
+                if (v != null && v.isNotEmpty) {
+                  qrCtl.text = v;
+                  await saveQr();
+                }
+              },
+            ),
           ),
         ),
         if (qrMessage.isNotEmpty)
