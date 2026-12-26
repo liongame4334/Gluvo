@@ -259,6 +259,9 @@ class _SensorPageState extends State<SensorPage> {
   BluetoothCharacteristic? writeChar;
   int lastIndex = 1;
   bool running = false;
+  bool showSettings = true;
+  V120Entry? latest;
+  int received = 0;
 
   @override
   void initState() {
@@ -287,7 +290,10 @@ class _SensorPageState extends State<SensorPage> {
 
   Future<void> uploadEntries(List<V120Entry> entries) async {
     if (!nsEnabled) return;
-    final fresh = entries.where((e) => e.index > lastUploadedIndex).toList();
+    final cutoff = DateTime.now().millisecondsSinceEpoch - 20 * 60 * 1000;
+    final fresh = entries
+        .where((e) => e.index > lastUploadedIndex && e.eventTimeMs >= cutoff)
+        .toList();
     if (fresh.isEmpty) return;
     final err = await NightscoutUploader(nsUrlCtl.text, nsSecretCtl.text).upload(fresh);
     if (err == null) {
@@ -302,7 +308,11 @@ class _SensorPageState extends State<SensorPage> {
 
   void add(String s) {
     final t = DateTime.now().toIso8601String().substring(11, 19);
-    if (mounted) setState(() => log.add('$t $s'));
+    if (!mounted) return;
+    setState(() {
+      log.add('$t $s');
+      if (log.length > 600) log.removeRange(0, 100);
+    });
   }
 
   List<int>? parseMac(String text) {
@@ -372,8 +382,10 @@ class _SensorPageState extends State<SensorPage> {
 
   void onData(List<int> raw) {
     final bytes = Uint8List.fromList(raw);
-    add('<- ${SibionicsProtocol.hex(bytes)}');
     final r = SibionicsProtocol.parseV120(bytes);
+    if (r.entries == null) {
+      add('<- ${SibionicsProtocol.hex(bytes)}');
+    }
     if (r.authRequired) {
       add('Sensör kimlik doğrulama istiyor');
     } else if (r.checksumError) {
@@ -383,6 +395,7 @@ class _SensorPageState extends State<SensorPage> {
       switch (r.handshake!) {
         case ResponseType.authAccepted:
           add('*** KİMLİK DOĞRULAMA KABUL EDİLDİ ***');
+          if (mounted) setState(() => showSettings = false);
           send(SibionicsProtocol.buildActivationPacket(), 'activation');
           break;
         case ResponseType.timeSyncNeeded:
@@ -396,13 +409,18 @@ class _SensorPageState extends State<SensorPage> {
           break;
       }
     } else if (r.entries != null) {
-      for (final e in r.entries!) {
-        add('KAYIT #${e.index}: ${e.rawMmol.toStringAsFixed(1)} mmol/L '
-            '(${e.rawMgdl.toStringAsFixed(0)} mg/dL) sıcaklık ${e.temperatureC}C '
-            'trend ${e.trendCode} ${e.isLive ? "CANLI" : "geçmiş"}');
+      final list = r.entries!;
+      if (list.isEmpty) return;
+      for (final e in list) {
         if (e.index > lastIndex) lastIndex = e.index;
+        if (latest == null || e.index > latest!.index) latest = e;
       }
-      uploadEntries(r.entries!);
+      received += list.length;
+      final last = list.last;
+      add('Paket: #${list.first.index}-#${last.index} (${list.length} kayıt), '
+          'son ${last.rawMmol.toStringAsFixed(1)} mmol/L');
+      if (mounted) setState(() {});
+      uploadEntries(list);
     } else if (r.unknown != null) {
       add('Bilinmeyen paket (çözülmüş): ${SibionicsProtocol.hex(r.unknown!)}');
     }
@@ -415,68 +433,116 @@ class _SensorPageState extends State<SensorPage> {
     super.dispose();
   }
 
+  Widget latestCard() {
+    final e = latest;
+    if (e == null) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Text('Henüz değer yok'),
+      );
+    }
+    final age = DateTime.now()
+        .difference(DateTime.fromMillisecondsSinceEpoch(e.eventTimeMs));
+    final ageText = age.inMinutes < 1 ? 'şimdi' : '${age.inMinutes} dk önce';
+    return Card(
+      margin: const EdgeInsets.all(8),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(children: [
+          Text('${e.rawMmol.toStringAsFixed(1)} mmol/L',
+              style: const TextStyle(fontSize: 42, fontWeight: FontWeight.bold)),
+          Text('${e.rawMgdl.round()} mg/dL   •   ${e.temperatureC.toStringAsFixed(1)} °C'),
+          const SizedBox(height: 4),
+          Text('Kayıt #${e.index}  •  $ageText  •  ham değer',
+              style: const TextStyle(fontSize: 12)),
+          Text('Alınan toplam kayıt: $received', style: const TextStyle(fontSize: 12)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final shown = log.length > 300 ? 300 : log.length;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.device.platformName),
+        title: Text(widget.device.platformName.isNotEmpty
+            ? widget.device.platformName
+            : 'Sensör'),
         actions: [
           IconButton(
             icon: const Icon(Icons.copy),
             tooltip: 'Log kopyala',
-            onPressed: () => Clipboard.setData(ClipboardData(text: log.join('\n'))),
+            onPressed: () => Clipboard.setData(ClipboardData(
+                text: log.reversed.take(300).toList().reversed.join('\n'))),
           ),
         ],
       ),
       body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: TextField(
-            controller: macCtl,
-            decoration: const InputDecoration(
-              labelText: 'MAC (isteğe bağlı) AA:BB:CC:DD:EE:FF',
-              border: OutlineInputBorder(),
+        latestCard(),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ElevatedButton(
+              onPressed: running ? null : start,
+              child: const Text('Bağlan ve Doğrula'),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => setState(() => showSettings = !showSettings),
+              child: Text(showSettings ? 'Ayarları gizle' : 'Ayarlar'),
+            ),
+          ],
+        ),
+        if (showSettings) ...[
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: TextField(
+              controller: macCtl,
+              decoration: const InputDecoration(
+                labelText: 'MAC (isteğe bağlı) AA:BB:CC:DD:EE:FF',
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: TextField(
-            controller: nsUrlCtl,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'Nightscout adresi (https://...)',
-              border: OutlineInputBorder(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: TextField(
+              controller: nsUrlCtl,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Nightscout adresi (https://...)',
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: TextField(
-            controller: nsSecretCtl,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'API_SECRET',
-              border: OutlineInputBorder(),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: TextField(
+              controller: nsSecretCtl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'API_SECRET',
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
-        ),
-        SwitchListTile(
-          dense: true,
-          title: const Text("Nightscout'a yükle"),
-          value: nsEnabled,
-          onChanged: (v) => setState(() => nsEnabled = v),
-        ),
-        ElevatedButton(
-          onPressed: running ? null : start,
-          child: const Text('Bağlan ve Doğrula'),
-        ),
+          SwitchListTile(
+            dense: true,
+            title: const Text("Nightscout'a yükle (sadece son 20 dk)"),
+            value: nsEnabled,
+            onChanged: (v) => setState(() => nsEnabled = v),
+          ),
+        ],
+        const Divider(height: 1),
         Expanded(
           child: ListView.builder(
-            itemCount: log.length,
+            reverse: true,
+            itemCount: shown,
             itemBuilder: (_, i) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              child: Text(log[i], style: const TextStyle(fontSize: 11, fontFamily: 'Courier')),
+              child: Text(log[log.length - 1 - i],
+                  style: const TextStyle(fontSize: 11, fontFamily: 'Courier')),
             ),
           ),
         ),
