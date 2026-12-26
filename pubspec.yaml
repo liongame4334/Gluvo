@@ -12,6 +12,7 @@ dependencies:
   flutter_blue_plus: ^1.35.0
   crypto: ^3.0.3
   shared_preferences: ^2.2.0
+  mobile_scanner: ^5.2.3
 
 flutter:
   uses-material-design: true
