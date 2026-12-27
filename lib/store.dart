@@ -1,0 +1,169 @@
+import 'dart:collection';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Uygulama ayarları. Eski sürümdeki anahtarlar korunuyor (ns_url, mac vb.).
+class AppSettings extends ChangeNotifier {
+  AppSettings._();
+  static final AppSettings instance = AppSettings._();
+
+  late SharedPreferences prefs;
+  ThemeMode themeMode = ThemeMode.dark;
+  bool useMgdl = true;
+  String mac = '';
+  String nsUrl = '';
+  String nsSecret = '';
+  bool nsEnabled = false;
+
+  Future<void> load() async {
+    prefs = await SharedPreferences.getInstance();
+    themeMode = prefs.getBool('light_mode') == true ? ThemeMode.light : ThemeMode.dark;
+    useMgdl = prefs.getBool('use_mgdl') ?? true;
+    mac = prefs.getString('mac') ?? '';
+    nsUrl = prefs.getString('ns_url') ?? '';
+    nsSecret = prefs.getString('ns_secret') ?? '';
+    nsEnabled = prefs.getBool('ns_enabled') ?? false;
+  }
+
+  void setLight(bool v) {
+    themeMode = v ? ThemeMode.light : ThemeMode.dark;
+    prefs.setBool('light_mode', v);
+    notifyListeners();
+  }
+
+  void setMgdl(bool v) {
+    useMgdl = v;
+    prefs.setBool('use_mgdl', v);
+    notifyListeners();
+  }
+
+  void setMac(String v) {
+    mac = v.trim();
+    prefs.setString('mac', mac);
+  }
+
+  void setNightscout({String? url, String? secret, bool? enabled}) {
+    if (url != null) {
+      nsUrl = url.trim();
+      prefs.setString('ns_url', nsUrl);
+    }
+    if (secret != null) {
+      nsSecret = secret;
+      prefs.setString('ns_secret', secret);
+    }
+    if (enabled != null) {
+      nsEnabled = enabled;
+      prefs.setBool('ns_enabled', enabled);
+    }
+    notifyListeners();
+  }
+
+  String get unit => useMgdl ? 'mg/dL' : 'mmol/L';
+
+  String format(Reading r) =>
+      useMgdl ? r.mgdl.round().toString() : r.mmol.toStringAsFixed(1);
+}
+
+class Reading {
+  final int index;
+  final int timeMs;
+  final double mmol;
+  final double mgdl;
+  final double tempC;
+  const Reading(this.index, this.timeMs, this.mmol, this.mgdl, this.tempC);
+
+  DateTime get time => DateTime.fromMillisecondsSinceEpoch(timeMs);
+
+  String toCsv() => '$index,$timeMs,$mmol,$mgdl,$tempC';
+
+  static Reading? fromCsv(String line) {
+    final p = line.split(',');
+    if (p.length != 5) return null;
+    final i = int.tryParse(p[0]);
+    final t = int.tryParse(p[1]);
+    final a = double.tryParse(p[2]);
+    final b = double.tryParse(p[3]);
+    final c = double.tryParse(p[4]);
+    if (i == null || t == null || a == null || b == null || c == null) return null;
+    return Reading(i, t, a, b, c);
+  }
+}
+
+/// Sensör başına bir CSV dosyası; yeni kayıtlar sona eklenir.
+class ReadingStore {
+  ReadingStore._();
+  static final ReadingStore instance = ReadingStore._();
+
+  final Map<String, SplayTreeMap<int, Reading>> _data = {};
+  late Directory _dir;
+  Future<void> _writes = Future.value();
+
+  static String keyFor(String sensorId) =>
+      sensorId.replaceAll(RegExp(r'[^A-Za-z0-9]'), '_');
+
+  Future<void> load() async {
+    final docs = await getApplicationDocumentsDirectory();
+    _dir = Directory('${docs.path}/readings');
+    await _dir.create(recursive: true);
+    await for (final f in _dir.list()) {
+      if (f is! File || !f.path.endsWith('.csv')) continue;
+      final name = f.uri.pathSegments.last;
+      final map = _mapFor(name.substring(0, name.length - 4));
+      for (final line in await f.readAsLines()) {
+        final r = Reading.fromCsv(line);
+        if (r != null) map[r.index] = r;
+      }
+    }
+  }
+
+  SplayTreeMap<int, Reading> _mapFor(String key) =>
+      _data.putIfAbsent(key, () => SplayTreeMap<int, Reading>());
+
+  /// Kayıt yeniyse true döner.
+  bool add(String sensorId, Reading r) {
+    final map = _mapFor(keyFor(sensorId));
+    if (map.containsKey(r.index)) return false;
+    map[r.index] = r;
+    return true;
+  }
+
+  Future<void> persist(String sensorId, List<Reading> fresh) {
+    if (fresh.isEmpty) return _writes;
+    final file = File('${_dir.path}/${keyFor(sensorId)}.csv');
+    final text = fresh.map((r) => '${r.toCsv()}\n').join();
+    _writes = _writes.then((_) async {
+      await file.writeAsString(text, mode: FileMode.append, flush: true);
+    }).catchError((Object e) {
+      debugPrint('Kayıt yazılamadı: $e');
+    });
+    return _writes;
+  }
+
+  int count(String sensorId) => _data[keyFor(sensorId)]?.length ?? 0;
+
+  Reading? first(String sensorId) {
+    final m = _data[keyFor(sensorId)];
+    return (m == null || m.isEmpty) ? null : m[m.firstKey()];
+  }
+
+  Reading? latest(String sensorId) {
+    final m = _data[keyFor(sensorId)];
+    return (m == null || m.isEmpty) ? null : m[m.lastKey()];
+  }
+
+  /// En yeniden eskiye son [n] kayıt.
+  List<Reading> recent(String sensorId, int n) {
+    final m = _data[keyFor(sensorId)];
+    final out = <Reading>[];
+    if (m == null) return out;
+    var k = m.lastKey();
+    while (k != null && out.length < n) {
+      out.add(m[k]!);
+      k = m.lastKeyBefore(k);
+    }
+    return out;
+  }
+}
