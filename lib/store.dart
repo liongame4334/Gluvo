@@ -61,6 +61,13 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Hedef aralığı (mg/dL). 5. bölümde ayarlardan değiştirilebilecek.
+  double targetLow = 65;
+  double targetHigh = 162;
+
+  String formatMgdl(double v) =>
+      useMgdl ? v.round().toString() : (v / 18.0182).toStringAsFixed(1);
+
   String get unit => useMgdl ? 'mg/dL' : 'mmol/L';
 
   String format(Reading r) =>
@@ -152,6 +159,21 @@ class ReadingStore {
   Reading? latest(String sensorId) {
     final m = _data[keyFor(sensorId)];
     return (m == null || m.isEmpty) ? null : m[m.lastKey()];
+  }
+
+  /// Tüm sensörlerin [from, to] aralığındaki kayıtları, zamana göre sıralı.
+  List<Reading> between(DateTime from, DateTime to) {
+    final a = from.millisecondsSinceEpoch;
+    final b = to.millisecondsSinceEpoch;
+    final out = <Reading>[];
+    for (final m in _data.values) {
+      if (m.isEmpty || m[m.lastKey()]!.timeMs < a) continue;
+      for (final r in m.values) {
+        if (r.timeMs >= a && r.timeMs <= b && r.mgdl > 0) out.add(r);
+      }
+    }
+    out.sort((x, y) => x.timeMs.compareTo(y.timeMs));
+    return out;
   }
 
   /// En yeniden eskiye son [n] kayıt.
