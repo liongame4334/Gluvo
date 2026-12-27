@@ -26,6 +26,8 @@ class SensorService extends ChangeNotifier {
   bool wantConnected = false;
 
   bool loadingHistory = false;
+  int? battery;
+  V120Entry? lastEntry;
   int sessionReceived = 0;
   final List<String> log = [];
 
@@ -39,6 +41,8 @@ class SensorService extends ChangeNotifier {
   StreamSubscription<BluetoothConnectionState>? _stateSub;
   Timer? _retryTimer;
   Timer? _loadingTimer;
+  Timer? _batteryTimer;
+  BluetoothCharacteristic? _batteryChar;
   int _session = 0; // eski bağlantı denemelerini geçersiz kılmak için
   int _retries = 0;
   int _lastIndex = 1;
@@ -54,6 +58,7 @@ class SensorService extends ChangeNotifier {
     sensorId = p.getString('sensor_id') ?? '';
     sensorName = p.getString('sensor_name') ?? '';
     wantConnected = p.getBool('want_connected') ?? false;
+    battery = p.getInt('battery_${ReadingStore.keyFor(sensorId)}');
     if (hasSensor && wantConnected) {
       _device = BluetoothDevice.fromId(sensorId);
       _connect();
@@ -71,7 +76,11 @@ class SensorService extends ChangeNotifier {
   Future<void> connectTo(BluetoothDevice device, String name) async {
     await _teardown();
     final id = device.remoteId.str;
-    if (id != sensorId) _pendingUpload.clear();
+    if (id != sensorId) {
+      _pendingUpload.clear();
+      lastEntry = null;
+      battery = _settings.prefs.getInt('battery_${ReadingStore.keyFor(id)}');
+    }
     sensorId = id;
     sensorName = name.isEmpty ? 'Sensör' : name;
     _device = device;
@@ -98,6 +107,8 @@ class SensorService extends ChangeNotifier {
   Future<void> _teardown() async {
     _session++;
     _retryTimer?.cancel();
+    _batteryTimer?.cancel();
+    _batteryChar = null;
     _stopLoading();
     await _dataSub?.cancel();
     await _stateSub?.cancel();
@@ -170,6 +181,11 @@ class SensorService extends ChangeNotifier {
       BluetoothCharacteristic? write;
       for (final s in services) {
         addLog('servis ${s.uuid}');
+        if (s.uuid == Guid('180f')) {
+          for (final c in s.characteristics) {
+            if (c.uuid == Guid('2a19')) _batteryChar = c;
+          }
+        }
         if (s.uuid != Guid('ff30')) continue;
         for (final c in s.characteristics) {
           addLog('  karakteristik ${c.uuid}');
@@ -201,7 +217,26 @@ class SensorService extends ChangeNotifier {
     }
   }
 
+  /// Standart Bluetooth pil servisi (180F / 2A19).
+  Future<void> _readBattery() async {
+    final c = _batteryChar;
+    if (c == null || link != LinkState.connected) return;
+    try {
+      final v = await c.read();
+      if (v.length == 1 && v.first <= 100) {
+        battery = v.first;
+        await _settings.prefs
+            .setInt('battery_${ReadingStore.keyFor(sensorId)}', v.first);
+        addLog('Pil: %${v.first}');
+      }
+    } catch (e) {
+      addLog('Pil okunamadı: $e');
+    }
+  }
+
   void _scheduleRetry() {
+    _batteryTimer?.cancel();
+    _batteryChar = null;
     _stopLoading();
     _writeChar = null;
     link = LinkState.disconnected;
@@ -267,6 +302,13 @@ class SensorService extends ChangeNotifier {
           addLog('*** KİMLİK DOĞRULAMA KABUL EDİLDİ ***');
           _retries = 0;
           _startLoading(20);
+          // Önce el sıkışma bitsin, sonra pil okunsun; saatte bir yenilensin.
+          _batteryTimer?.cancel();
+          _batteryTimer = Timer(const Duration(seconds: 10), () {
+            _readBattery();
+            _batteryTimer = Timer.periodic(
+                const Duration(hours: 1), (_) => _readBattery());
+          });
           _send(SibionicsProtocol.buildActivationPacket(), 'activation');
           break;
         case ResponseType.timeSyncNeeded:
@@ -288,6 +330,9 @@ class SensorService extends ChangeNotifier {
 
   void _onEntries(List<V120Entry> list) {
     if (list.isEmpty) return;
+    if (lastEntry == null || list.last.index >= lastEntry!.index) {
+      lastEntry = list.last;
+    }
     final fresh = <Reading>[];
     for (final e in list) {
       if (e.index > _lastIndex) _lastIndex = e.index;

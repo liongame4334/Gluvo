@@ -14,7 +14,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   static const ranges = {'1H': 1, '3H': 3, '6H': 6, '12H': 12, '24H': 24, '3D': 72};
-  static const sensorDays = 14;
+  // Resmi süre 14 gün; JugglucoNG EU sensörde beklenen süreyi ~23,8 gün alıyor.
+  static const sensorDays = 24;
 
   Timer? _tick;
   int hours = 3;

@@ -161,6 +161,16 @@ class ReadingStore {
     return (m == null || m.isEmpty) ? null : m[m.lastKey()];
   }
 
+  static const officialLife = Duration(days: 14);
+  // JugglucoNG'nin EU sensör için kullandığı tahmini süre.
+  static const expectedLife = Duration(hours: 572, minutes: -19);
+
+  /// Sensör dakikada bir kayıt üretir: başlangıç = son kayıt - sıra no.
+  DateTime? sensorStart(String sensorId) {
+    final r = latest(sensorId);
+    return r?.time.subtract(Duration(minutes: r.index));
+  }
+
   /// Tüm sensörlerin [from, to] aralığındaki kayıtları, zamana göre sıralı.
   List<Reading> between(DateTime from, DateTime to) {
     final a = from.millisecondsSinceEpoch;

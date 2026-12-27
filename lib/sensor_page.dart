@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import 'chart.dart';
 import 'scan_page.dart';
 import 'sensor_service.dart';
 import 'store.dart';
@@ -16,8 +19,17 @@ class _SensorPageState extends State<SensorPage> {
   final service = SensorService.instance;
   final macCtl = TextEditingController(text: AppSettings.instance.mac);
 
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 5), (_) => setState(() {}));
+  }
+
   @override
   void dispose() {
+    _tick?.cancel();
     macCtl.dispose();
     super.dispose();
   }
@@ -63,27 +75,149 @@ class _SensorPageState extends State<SensorPage> {
   }
 
   String _date(DateTime t) {
+    const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
     String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(t.day)}.${two(t.month)}.${t.year} ${two(t.hour)}:${two(t.minute)}';
+    return '${days[t.weekday - 1]} ${two(t.day)}.${two(t.month)}.${t.year} '
+        '${two(t.hour)}:${two(t.minute)}';
   }
 
+  String _span(Duration d) => '${d.inDays} gün ${d.inHours % 24} saat';
+
   Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(children: [
-          Text(label),
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(width: 12),
           Expanded(child: Text(value, textAlign: TextAlign.right)),
         ]),
       );
 
+  Widget _headerCard(String status) {
+    final scheme = Theme.of(context).colorScheme;
+    final latest = service.latest;
+    final age = latest == null ? null : DateTime.now().difference(latest.time);
+    final ageText = age == null
+        ? ''
+        : age.inSeconds < 60
+            ? '${age.inSeconds < 0 ? 0 : age.inSeconds} sn'
+            : age.inMinutes < 60
+                ? '${age.inMinutes} dk'
+                : '${age.inHours} sa';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Chip(label: Text('SIBI EU')),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(service.sensorName,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 18)),
+            ),
+            IconButton.filledTonal(
+              tooltip: service.wantConnected ? 'Bağlantıyı kes' : 'Yeniden bağlan',
+              onPressed: service.wantConnected ? _disconnect : service.reconnect,
+              icon: Icon(service.wantConnected ? Icons.pause : Icons.play_arrow),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            if (latest != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text('${AppSettings.instance.format(latest)}  •  $ageText',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(status,
+                  style: TextStyle(
+                      fontSize: 16,
+                      color: service.link == LinkState.connected ? colorGood : null)),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _infoCard() {
+    final store = ReadingStore.instance;
+    final start = store.sensorStart(service.sensorId);
+    final e = service.lastEntry;
+    final now = DateTime.now();
+    final expected = start?.add(ReadingStore.expectedLife);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(children: [
+          _row('Adres (MAC)',
+              AppSettings.instance.mac.isEmpty ? 'girilmedi' : AppSettings.instance.mac),
+          _row('Başlangıç', start == null ? '-' : _date(start)),
+          _row('Resmi bitiş',
+              start == null ? '-' : _date(start.add(ReadingStore.officialLife))),
+          _row('Beklenen bitiş', expected == null ? '-' : '${_date(expected)}\n(tahmini)'),
+          _row('Pil', service.battery == null ? '-' : '%${service.battery}'),
+          _row(
+              'Kalan süre',
+              expected == null
+                  ? '-'
+                  : expected.isAfter(now)
+                      ? _span(expected.difference(now))
+                      : 'tahmini süre doldu'),
+          _row('Sensör yaşı', start == null ? '-' : _span(now.difference(start))),
+          _row('Model', 'Sibionics EU'),
+          _row(
+              'Ham / Emp. / T',
+              e == null
+                  ? '-'
+                  : '${e.rawMmol.toStringAsFixed(1)} mmol • ${e.rawImpedance} • '
+                      '${e.temperatureC.toStringAsFixed(1)} °C'),
+          _row('Kayıtlı veri', '${store.count(service.sensorId)}'),
+        ]),
+      ),
+    );
+  }
+
+  Widget _loadingCard() {
+    final latest = service.latest;
+    double? progress;
+    int? total;
+    if (service.loadingHistory && latest != null && latest.index > 0) {
+      // Sensör dakikada bir kayıt ürettiği için toplam tahmin edilebilir.
+      total = latest.index + DateTime.now().difference(latest.time).inMinutes;
+      if (total > 0) progress = (latest.index / total).clamp(0.0, 1.0).toDouble();
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(children: [
+          LinearProgressIndicator(value: progress, minHeight: 8),
+          const SizedBox(height: 10),
+          Text(
+              service.loadingHistory
+                  ? 'Geçmiş veriler alınıyor'
+                  : 'Sensöre bağlanılıyor...',
+              style: const TextStyle(fontSize: 16)),
+          if (service.loadingHistory)
+            Text('Bu bağlantıda alınan: ${service.sessionReceived} kayıt'),
+          if (progress != null)
+            Text('%${(progress * 100).floor()}  (${latest!.index} / ~$total)'),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: service,
+      listenable: Listenable.merge([service, AppSettings.instance]),
       builder: (context, _) {
-        final store = ReadingStore.instance;
-        final first = service.hasSensor ? store.first(service.sensorId) : null;
-        final latest = service.latest;
         final busy = service.link == LinkState.connecting || service.loadingHistory;
         final status = switch (service.link) {
           LinkState.connected => 'Bağlı',
@@ -94,52 +228,16 @@ class _SensorPageState extends State<SensorPage> {
         return ListView(padding: const EdgeInsets.all(12), children: [
           Text('Sensör', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
-          if (service.hasSensor)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(children: [
-                  _row(service.sensorName, status),
-                  const Divider(),
-                  if (first != null) _row('İlk kayıt', _date(first.time)),
-                  if (latest != null) _row('Son kayıt', _date(latest.time)),
-                  if (latest != null)
-                    _row('Sıcaklık', '${latest.tempC.toStringAsFixed(1)} °C'),
-                  _row('Kayıtlı veri', '${store.count(service.sensorId)}'),
-                ]),
-              ),
-            ),
-          if (busy)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(children: [
-                  const LinearProgressIndicator(),
-                  const SizedBox(height: 10),
-                  Text(service.loadingHistory
-                      ? 'Geçmiş veriler alınıyor: ${service.sessionReceived} kayıt'
-                      : 'Sensöre bağlanılıyor...'),
-                  if (service.loadingHistory && latest != null)
-                    Text('Ulaşılan zaman: ${_date(latest.time)}'),
-                ]),
-              ),
-            ),
-          if (service.wantConnected)
-            OutlinedButton.icon(
-              onPressed: _disconnect,
-              icon: const Icon(Icons.link_off),
-              label: const Text('Bağlantıyı kes'),
-            )
-          else if (service.hasSensor)
-            FilledButton.icon(
-              onPressed: service.reconnect,
-              icon: const Icon(Icons.link),
-              label: const Text('Yeniden bağlan'),
-            ),
-          const SizedBox(height: 12),
+          if (busy) _loadingCard(),
+          if (service.hasSensor) _headerCard(status),
+          if (service.hasSensor) _infoCard(),
+          const SizedBox(height: 8),
           TextField(
             controller: macCtl,
-            onChanged: AppSettings.instance.setMac,
+            onChanged: (v) {
+              AppSettings.instance.setMac(v);
+              setState(() {});
+            },
             decoration: const InputDecoration(
               labelText: 'MAC (isteğe bağlı) AA:BB:CC:DD:EE:FF',
               helperText: 'Bağlanmadan önce girin',
