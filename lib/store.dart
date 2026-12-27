@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'calibration.dart';
+
 /// Uygulama ayarları. Eski sürümdeki anahtarlar korunuyor (ns_url, mac vb.).
 class AppSettings extends ChangeNotifier {
   AppSettings._();
@@ -172,18 +174,38 @@ class ReadingStore {
   }
 
   /// Tüm sensörlerin [from, to] aralığındaki kayıtları, zamana göre sıralı.
-  List<Reading> between(DateTime from, DateTime to) {
+  List<Reading> between(DateTime from, DateTime to, {bool raw = false}) {
     final a = from.millisecondsSinceEpoch;
     final b = to.millisecondsSinceEpoch;
     final out = <Reading>[];
-    for (final m in _data.values) {
+    for (final entry in _data.entries) {
+      final m = entry.value;
       if (m.isEmpty || m[m.lastKey()]!.timeMs < a) continue;
       for (final r in m.values) {
-        if (r.timeMs >= a && r.timeMs <= b && r.mgdl > 0) out.add(r);
+        if (r.timeMs >= a && r.timeMs <= b && r.mgdl > 0) {
+          out.add(raw ? r : Calibrations.instance.apply(entry.key, r));
+        }
       }
     }
     out.sort((x, y) => x.timeMs.compareTo(y.timeMs));
     return out;
+  }
+
+  /// [at] anından önceki 15 dakikanın ham eğimi (mg/dL/dk).
+  double? slope(DateTime at) {
+    final list =
+        between(at.subtract(const Duration(minutes: 15)), at, raw: true);
+    if (list.length < 4) return null;
+    var sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
+    for (final r in list) {
+      final t = (r.timeMs - at.millisecondsSinceEpoch) / 60000;
+      sx += t;
+      sy += r.mgdl;
+      sxx += t * t;
+      sxy += t * r.mgdl;
+    }
+    final d = list.length * sxx - sx * sx;
+    return d == 0 ? null : (list.length * sxy - sx * sy) / d;
   }
 
   /// En yeniden eskiye son [n] kayıt.

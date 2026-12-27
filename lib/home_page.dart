@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'calibration.dart';
+import 'calibration_page.dart';
 import 'chart.dart';
 import 'sensor_service.dart';
 import 'store.dart';
@@ -55,22 +57,10 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  /// Son 15 dakikadaki eğim (mg/dL/dk). Veri az veya eskiyse null.
+  /// Son 15 dakikadaki eğim. Veri eskiyse null.
   double? _slope(Reading latest) {
     if (DateTime.now().difference(latest.time).inMinutes >= 10) return null;
-    final list = ReadingStore.instance
-        .between(latest.time.subtract(const Duration(minutes: 15)), latest.time);
-    if (list.length < 4) return null;
-    var sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
-    for (final r in list) {
-      final t = (r.timeMs - latest.timeMs) / 60000;
-      sx += t;
-      sy += r.mgdl;
-      sxx += t * t;
-      sxy += t * r.mgdl;
-    }
-    final d = list.length * sxx - sx * sx;
-    return d == 0 ? null : (list.length * sxy - sx * sy) / d;
+    return ReadingStore.instance.slope(latest.time);
   }
 
   IconData? _arrow(double? s) {
@@ -89,6 +79,9 @@ class _HomePageState extends State<HomePage> {
     final age = latest == null ? null : DateTime.now().difference(latest.time).inMinutes;
     final old = age == null || age >= 10;
     final arrow = latest == null ? null : _arrow(_slope(latest));
+    final calibrated = Calibrations.instance
+        .of(ReadingStore.keyFor(SensorService.instance.sensorId))
+        .isNotEmpty;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(
@@ -108,7 +101,7 @@ class _HomePageState extends State<HomePage> {
           if (arrow != null) Icon(arrow, size: 44),
         ]),
         Text(
-          '${AppSettings.instance.unit} • ham • ${age == null ? 'veri yok' : age < 1 ? 'şimdi' : '$age dk önce'}',
+          '${AppSettings.instance.unit} • ${calibrated ? 'ham + kalibrasyon' : 'ham'} • ${age == null ? 'veri yok' : age < 1 ? 'şimdi' : '$age dk önce'}',
           style: TextStyle(fontSize: 12, color: age != null && age >= 10 ? colorLow : null),
         ),
       ]),
@@ -208,7 +201,7 @@ class _HomePageState extends State<HomePage> {
     final service = SensorService.instance;
     final settings = AppSettings.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([service, settings]),
+      listenable: Listenable.merge([service, settings, Calibrations.instance]),
       builder: (context, _) {
         final latest = service.latest;
         final end = viewEnd ?? DateTime.now();
@@ -247,6 +240,13 @@ class _HomePageState extends State<HomePage> {
             ),
           const SizedBox(height: 8),
           _rangeBar(),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const CalibrationPage())),
+            icon: const Icon(Icons.bloodtype),
+            label: const Text('Kalibrasyon'),
+          ),
           const SizedBox(height: 8),
           _todayStats(),
           const SizedBox(height: 8),

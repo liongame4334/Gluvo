@@ -32,7 +32,11 @@ class NightscoutUploader {
   }
 
   /// Basari: null doner. Hata: aciklama metni doner.
-  Future<String?> upload(List<V120Entry> entries) async {
+  Future<String?> upload(
+    List<V120Entry> entries, {
+    double Function(V120Entry)? mgdl,
+    String device = 'Sibionics-iOS-raw',
+  }) async {
     final valid = entries.where((e) => e.rawGlucose > 0).toList();
     if (valid.isEmpty) return null;
     var url = baseUrl.trim();
@@ -44,9 +48,9 @@ class NightscoutUploader {
     final body = jsonEncode(valid
         .map((e) => {
               'type': 'sgv',
-              'sgv': e.rawMgdl.round(),
+              'sgv': (mgdl?.call(e) ?? e.rawMgdl).round(),
               'direction': direction(e.trendCode),
-              'device': 'Sibionics-iOS-raw',
+              'device': device,
               'date': e.eventTimeMs,
               'dateString': DateTime.fromMillisecondsSinceEpoch(e.eventTimeMs,
                       isUtc: true)

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import 'calibration.dart';
 import 'nightscout.dart';
 import 'sibionics_protocol.dart';
 import 'store.dart';
@@ -51,7 +52,13 @@ class SensorService extends ChangeNotifier {
   bool _uploading = false;
 
   bool get hasSensor => sensorId.isNotEmpty;
-  Reading? get latest => hasSensor ? _store.latest(sensorId) : null;
+  /// Kalibrasyon uygulanmış son değer.
+  Reading? get latest {
+    final r = hasSensor ? _store.latest(sensorId) : null;
+    return r == null
+        ? null
+        : Calibrations.instance.apply(ReadingStore.keyFor(sensorId), r);
+  }
 
   void init() {
     final p = _settings.prefs;
@@ -376,8 +383,16 @@ class SensorService extends ChangeNotifier {
         final batch = _pendingUpload.values.toList()
           ..sort((a, b) => a.index.compareTo(b.index));
         nsLastAttempt = DateTime.now();
+        final calKey = ReadingStore.keyFor(sensorId);
+        final cal = Calibrations.instance;
         final err = await NightscoutUploader(_settings.nsUrl, _settings.nsSecret)
-            .upload(batch);
+            .upload(
+          batch,
+          mgdl: (e) => cal.value(calKey, e.rawMgdl, e.eventTimeMs),
+          device: cal.of(calKey).isEmpty
+              ? 'Sibionics-iOS-raw'
+              : 'Sibionics-iOS-calibrated',
+        );
         if (err != null) {
           nsLastError = '$err';
           addLog('Nightscout HATASI: $err');
