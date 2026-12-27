@@ -26,7 +26,16 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> load() async {
     prefs = await SharedPreferences.getInstance();
-    themeMode = prefs.getBool('light_mode') == true ? ThemeMode.light : ThemeMode.dark;
+    final theme = prefs.getString('theme') ??
+        (prefs.getBool('light_mode') == true ? 'light' : 'dark');
+    themeMode = theme == 'light'
+        ? ThemeMode.light
+        : theme == 'system'
+            ? ThemeMode.system
+            : ThemeMode.dark;
+    colorIndex = (prefs.getInt('color') ?? 0).clamp(0, colors.length - 1);
+    targetLow = prefs.getDouble('target_low') ?? 65;
+    targetHigh = prefs.getDouble('target_high') ?? 162;
     useMgdl = prefs.getBool('use_mgdl') ?? true;
     mac = prefs.getString('mac') ?? '';
     nsUrl = prefs.getString('ns_url') ?? '';
@@ -48,9 +57,51 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setLight(bool v) {
-    themeMode = v ? ThemeMode.light : ThemeMode.dark;
-    prefs.setBool('light_mode', v);
+  static const colors = [
+    Colors.teal, Colors.blue, Colors.indigo, Colors.purple,
+    Colors.pink, Colors.orange, Colors.green,
+  ];
+  int colorIndex = 0;
+
+  void setTheme(ThemeMode v) {
+    themeMode = v;
+    prefs.setString('theme', v.name);
+    notifyListeners();
+  }
+
+  void setColor(int i) {
+    colorIndex = i;
+    prefs.setInt('color', i);
+    notifyListeners();
+  }
+
+  void setTargets(double low, double high) {
+    targetLow = low;
+    targetHigh = high;
+    prefs.setDouble('target_low', low);
+    prefs.setDouble('target_high', high);
+    notifyListeners();
+  }
+
+  // Alarm ve bildirim ayarları (hepsi başlangıçta kapalı).
+  bool get lowAlarm => prefs.getBool('low_alarm') ?? false;
+  bool get highAlarm => prefs.getBool('high_alarm') ?? false;
+  bool get signalAlarm => prefs.getBool('signal_alarm') ?? false;
+  bool get notifyEveryReading => prefs.getBool('notify_reading') ?? false;
+  bool get notifySound => prefs.getBool('notify_sound') ?? false;
+  double get lowLimit => (prefs.getInt('low_limit') ?? 70).toDouble();
+  double get highLimit => (prefs.getInt('high_limit') ?? 250).toDouble();
+  int get repeatMinutes => prefs.getInt('repeat_min') ?? 15;
+  int get signalMinutes => prefs.getInt('signal_min') ?? 20;
+  int get notifyMinutes => prefs.getInt('notify_min') ?? 1;
+
+  void setBool(String key, bool v) {
+    prefs.setBool(key, v);
+    notifyListeners();
+  }
+
+  void setNumber(String key, num v) {
+    prefs.setInt(key, v.round());
     notifyListeners();
   }
 
@@ -81,7 +132,7 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Hedef aralığı (mg/dL). 5. bölümde ayarlardan değiştirilebilecek.
+  /// Hedef aralığı (mg/dL).
   double targetLow = 65;
   double targetHigh = 162;
 

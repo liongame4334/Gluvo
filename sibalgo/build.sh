@@ -52,3 +52,18 @@ for f in _sib_reset _sib_process; do
   fi
 done
 echo "Algoritma kutuphanesi hazir"
+
+# Uygulama acikken de bildirim gorunsun diye AppDelegate'e tek satir ekle.
+# (iOS klasoru her derlemede yeniden olusturuldugu icin burada yapiliyor.)
+python3 - "$HERE/../ios/Runner/AppDelegate.swift" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path).read()
+mark = "return super.application("
+if "UNUserNotificationCenter" not in src:
+    if src.count(mark) != 1:
+        sys.exit("HATA: AppDelegate.swift beklenen yapida degil")
+    src = src.replace(mark, "UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate\n    " + mark)
+    src = "import UserNotifications\n" + src
+    open(path, "w").write(src)
+PY

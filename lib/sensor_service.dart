@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import 'alerts.dart';
 import 'algorithm.dart';
 import 'calibration.dart';
 import 'nightscout.dart';
@@ -110,6 +111,9 @@ class SensorService extends ChangeNotifier {
     wantConnected = false;
     await _settings.prefs.setBool('want_connected', false);
     await _teardown();
+    try {
+      await Alerts.instance.cancelSignalLoss();
+    } catch (_) {}
     addLog('Bağlantı kullanıcı tarafından kesildi');
   }
 
@@ -361,8 +365,20 @@ class SensorService extends ChangeNotifier {
 
     addLog('Paket: #${list.first.index}-#${list.last.index} (${list.length} kayıt)');
     // Algoritma seçiliyse önce hesapla, sonra yükle.
-    Algorithm.instance.update().then((_) => _queueUpload(list));
+    Algorithm.instance.update().then((_) async {
+      _queueUpload(list);
+      final r = latest;
+      if (r == null) return;
+      try {
+        await Alerts.instance.onReading(r);
+      } catch (e) {
+        addLog('Bildirim hatası: $e');
+      }
+    });
   }
+
+  Future<String?> testNightscout() =>
+      NightscoutUploader(_settings.nsUrl, _settings.nsSecret).test();
 
   void _queueUpload(List<V120Entry> entries) {
     if (!_settings.nsEnabled) return;

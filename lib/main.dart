@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'alerts.dart';
 import 'algorithm.dart';
 import 'home_page.dart';
 import 'sensor_page.dart';
@@ -11,6 +12,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppSettings.instance.load();
   await ReadingStore.instance.load();
+  try {
+    await Alerts.instance.init();
+  } catch (e) {
+    debugPrint('Bildirim başlatılamadı: $e');
+  }
   Algorithm.instance.update(); // arka planda hesaplar
   SensorService.instance.init();
   runApp(const JugglucoApp());
@@ -23,8 +29,9 @@ class JugglucoApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor:
             b == Brightness.dark ? const Color(0xFF101114) : null,
-        colorScheme:
-            ColorScheme.fromSeed(seedColor: Colors.teal, brightness: b),
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: AppSettings.colors[AppSettings.instance.colorIndex],
+            brightness: b),
       );
 
   @override

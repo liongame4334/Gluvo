@@ -31,6 +31,31 @@ class NightscoutUploader {
     }
   }
 
+  /// Adres ve sifreyi veri gondermeden sinar. Basari: null.
+  Future<String?> test() async {
+    var url = baseUrl.trim();
+    while (url.endsWith('/')) {
+      url = url.substring(0, url.length - 1);
+    }
+    if (url.isEmpty) return 'Nightscout adresi boş';
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final req = await client.getUrl(Uri.parse('$url/api/v1/experiments/test'));
+      req.headers.set('api-secret',
+          sha1.convert(utf8.encode(apiSecret.trim())).toString());
+      final resp = await req.close();
+      await resp.drain<void>();
+      if (resp.statusCode == 200) return null;
+      if (resp.statusCode == 401) return 'API sırrı kabul edilmedi';
+      return 'HTTP ${resp.statusCode}';
+    } catch (e) {
+      return 'Bağlantı hatası: $e';
+    } finally {
+      client.close();
+    }
+  }
+
   /// Basari: null doner. Hata: aciklama metni doner.
   Future<String?> upload(
     List<V120Entry> entries, {
