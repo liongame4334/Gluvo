@@ -13,6 +13,7 @@ dependencies:
   crypto: ^3.0.3
   shared_preferences: ^2.2.0
   mobile_scanner: ^5.2.3
+  path_provider: ^2.1.0
 
 flutter:
   uses-material-design: true
