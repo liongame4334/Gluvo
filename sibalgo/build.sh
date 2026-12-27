@@ -22,8 +22,33 @@ echo "== Dogruluk testi"
 ./test.kexe
 
 echo "== iOS icin derleme"
+# "dynamic" kutuphane @CName fonksiyonlarini disari acar; framework'e kendimiz sarariz.
 "$KNC" Core.kt "$HERE/kotlin/Types.kt" "$HERE/kotlin/Wrapper.kt" "$HERE/kotlin/Export.kt" \
-  -target ios_arm64 -produce framework -opt -Xbinary=bundleId=com.sibtest.sibalgo -o SibAlgo
-nm -gU SibAlgo.framework/SibAlgo | grep -E "_sib_(reset|process)$" || { echo "HATA: sib_ fonksiyonlari bulunamadi"; exit 1; }
-rm -rf "$HERE/ios/SibAlgo.framework"
-cp -R SibAlgo.framework "$HERE/ios/"
+  -target ios_arm64 -produce dynamic -opt -o SibAlgo
+FW="$HERE/ios/SibAlgo.framework"
+rm -rf "$FW"
+mkdir -p "$FW"
+cp libSibAlgo.dylib "$FW/SibAlgo"
+install_name_tool -id @rpath/SibAlgo.framework/SibAlgo "$FW/SibAlgo"
+cat > "$FW/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>SibAlgo</string>
+<key>CFBundleIdentifier</key><string>com.sibtest.sibalgo</string>
+<key>CFBundleName</key><string>SibAlgo</string>
+<key>CFBundlePackageType</key><string>FMWK</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>MinimumOSVersion</key><string>15.5</string>
+</dict></plist>
+PLIST
+SYMBOLS="$(nm -gU "$FW/SibAlgo")"
+for f in _sib_reset _sib_process; do
+  if ! grep -qE " $f\$" <<< "$SYMBOLS"; then
+    echo "HATA: $f bulunamadi. Bulunanlar:"
+    grep -i sib <<< "$SYMBOLS" | head -40
+    exit 1
+  fi
+done
+echo "Algoritma kutuphanesi hazir"
