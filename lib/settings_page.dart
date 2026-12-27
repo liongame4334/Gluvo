@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'algorithm.dart';
 import 'sensor_service.dart';
 import 'store.dart';
 
@@ -14,11 +15,25 @@ class _SettingsPageState extends State<SettingsPage> {
   late final urlCtl = TextEditingController(text: settings.nsUrl);
   late final secretCtl = TextEditingController(text: settings.nsSecret);
   bool hideSecret = true;
+  late final sensCtl =
+      TextEditingController(text: settings.sensitivity.toStringAsFixed(2));
+
+  void _saveSensitivity() {
+    final v = double.tryParse(sensCtl.text.trim().replaceAll(',', '.'));
+    if (v == null || v < 0.8 || v > 2.5) {
+      sensCtl.text = settings.sensitivity.toStringAsFixed(2);
+      return;
+    }
+    if (v == settings.sensitivity) return;
+    settings.setSensitivity(v);
+    Algorithm.instance.recompute();
+  }
 
   @override
   void dispose() {
     urlCtl.dispose();
     secretCtl.dispose();
+    sensCtl.dispose();
     super.dispose();
   }
 
@@ -29,7 +44,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final service = SensorService.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([settings, service]),
+      listenable: Listenable.merge([settings, service, Algorithm.instance]),
       builder: (context, _) => ListView(padding: const EdgeInsets.all(12), children: [
         Text('Ayarlar', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 8),
@@ -47,6 +62,43 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
             selected: {settings.useMgdl},
             onSelectionChanged: (s) => settings.setMgdl(s.first),
+          ),
+        ),
+        const Divider(),
+        Text('Algoritma', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          segments: [
+            const ButtonSegment(value: false, label: Text('Ham veri')),
+            ButtonSegment(
+                value: true,
+                enabled: Algorithm.instance.available,
+                label: const Text('Sibionics orijinal')),
+          ],
+          selected: {Algorithm.instance.active},
+          onSelectionChanged: (s) {
+            settings.setOriginal(s.first);
+            Algorithm.instance.update();
+          },
+        ),
+        if (!Algorithm.instance.available)
+          const Text('Algoritma kütüphanesi bu derlemede yüklenemedi.'),
+        if (Algorithm.instance.busy)
+          Text('Hesaplanıyor: ${Algorithm.instance.done} / ${Algorithm.instance.total}'),
+        const SizedBox(height: 8),
+        Focus(
+          onFocusChange: (has) {
+            if (!has) _saveSensitivity();
+          },
+          child: TextField(
+            controller: sensCtl,
+            keyboardType: TextInputType.text,
+            onSubmitted: (_) => _saveSensitivity(),
+            decoration: const InputDecoration(
+              labelText: 'Sensör hassasiyeti (0.80 - 2.50)',
+              helperText: 'Emin değilseniz 1.58 kalsın',
+              border: OutlineInputBorder(),
+            ),
           ),
         ),
         const Divider(),

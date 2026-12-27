@@ -31,7 +31,11 @@ class CalibrationPage extends StatelessWidget {
     final settings = AppSettings.instance;
     final id = SensorService.instance.sensorId;
     final store = ReadingStore.instance;
-    final sensor = store.latest(id); // ham değer
+    final latestRaw = store.latest(id);
+    // Kalibrasyonsuz değer (ham ya da algoritma).
+    final sensor = latestRaw == null
+        ? null
+        : store.base(ReadingStore.keyFor(id), latestRaw);
     if (sensor == null || DateTime.now().difference(sensor.time).inMinutes > 5) {
       _message(context, 'Güncel sensör değeri yok. Bağlantıyı bekleyin.');
       return;
@@ -73,7 +77,7 @@ class CalibrationPage extends StatelessWidget {
     final ok = await _confirm(
         context,
         'Kaydedilsin mi?',
-        'Sensör (ham): ${settings.format(sensor)}\n'
+        'Sensör (kalibrasyonsuz): ${settings.format(sensor)}\n'
             'Parmak: ${settings.formatMgdl(mgdl)} ${settings.unit}'
             '${warnings.isEmpty ? '' : '\n\n${warnings.join('\n')}'}');
     if (!ok) return;
@@ -100,7 +104,7 @@ class CalibrationPage extends StatelessWidget {
           final key = ReadingStore.keyFor(service.sensorId);
           final points = Calibrations.instance.of(key).reversed.toList();
           if (points.isEmpty) {
-            return const Center(child: Text('Kalibrasyon yok: ham değer gösteriliyor'));
+            return const Center(child: Text('Kalibrasyon yok'));
           }
           return ListView(padding: const EdgeInsets.only(bottom: 90), children: [
             for (final p in points)

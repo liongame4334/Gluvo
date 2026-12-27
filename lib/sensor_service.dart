@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import 'algorithm.dart';
 import 'calibration.dart';
 import 'nightscout.dart';
 import 'sibionics_protocol.dart';
@@ -55,9 +56,10 @@ class SensorService extends ChangeNotifier {
   /// Kalibrasyon uygulanmış son değer.
   Reading? get latest {
     final r = hasSensor ? _store.latest(sensorId) : null;
-    return r == null
-        ? null
-        : Calibrations.instance.apply(ReadingStore.keyFor(sensorId), r);
+    if (r == null) return null;
+    final key = ReadingStore.keyFor(sensorId);
+    final v = _store.base(key, r);
+    return v == null ? null : Calibrations.instance.apply(key, v);
   }
 
   void init() {
@@ -358,7 +360,8 @@ class SensorService extends ChangeNotifier {
     }
 
     addLog('Paket: #${list.first.index}-#${list.last.index} (${list.length} kayıt)');
-    _queueUpload(list);
+    // Algoritma seçiliyse önce hesapla, sonra yükle.
+    Algorithm.instance.update().then((_) => _queueUpload(list));
   }
 
   void _queueUpload(List<V120Entry> entries) {
@@ -379,19 +382,25 @@ class SensorService extends ChangeNotifier {
         // Sadece son 20 dakikanın kayıtları yüklenir.
         final cutoff = DateTime.now().millisecondsSinceEpoch - 20 * 60 * 1000;
         _pendingUpload.removeWhere((_, e) => e.eventTimeMs < cutoff);
-        if (_pendingUpload.isEmpty) break;
-        final batch = _pendingUpload.values.toList()
-          ..sort((a, b) => a.index.compareTo(b.index));
-        nsLastAttempt = DateTime.now();
         final calKey = ReadingStore.keyFor(sensorId);
+        final algo = Algorithm.instance;
+        final batch = _pendingUpload.values
+            .where((e) => !algo.active || algo.value(calKey, e.index) != null)
+            .toList()
+          ..sort((a, b) => a.index.compareTo(b.index));
+        if (batch.isEmpty) break;
+        nsLastAttempt = DateTime.now();
         final cal = Calibrations.instance;
         final err = await NightscoutUploader(_settings.nsUrl, _settings.nsSecret)
             .upload(
           batch,
-          mgdl: (e) => cal.value(calKey, e.rawMgdl, e.eventTimeMs),
-          device: cal.of(calKey).isEmpty
-              ? 'Sibionics-iOS-raw'
-              : 'Sibionics-iOS-calibrated',
+          mgdl: (e) {
+            final v = algo.active ? algo.value(calKey, e.index) : null;
+            return cal.value(
+                calKey, v == null ? e.rawMgdl : v * 18.0182, e.eventTimeMs);
+          },
+          device: 'Sibionics-iOS-${algo.active ? 'original' : 'raw'}'
+              '${cal.of(calKey).isEmpty ? '' : '-calibrated'}',
         );
         if (err != null) {
           nsLastError = '$err';

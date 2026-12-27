@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'algorithm.dart';
 import 'store.dart';
 
 /// Bir parmaktan ölçüm: x = o andaki sensör ham değeri, y = ölçüm (mg/dL).
@@ -23,8 +24,14 @@ class Calibrations extends ChangeNotifier {
   static const _hourMs = 3600000.0;
   final Map<String, List<CalPoint>> _cache = {};
 
+  /// Ham ve algoritma kalibrasyonları ayrı tutulur, karışmaz.
+  String _storageKey(String key) =>
+      Algorithm.instance.active ? '${key}_orig' : key;
+
   /// [key]: ReadingStore.keyFor(sensorId)
-  List<CalPoint> of(String key) => _cache.putIfAbsent(key, () {
+  List<CalPoint> of(String key) => _load(_storageKey(key));
+
+  List<CalPoint> _load(String key) => _cache.putIfAbsent(key, () {
         final raw = AppSettings.instance.prefs.getString('cal_$key');
         if (raw == null) return <CalPoint>[];
         return [
@@ -48,8 +55,8 @@ class Calibrations extends ChangeNotifier {
   }
 
   Future<void> _save(String key) async {
-    await AppSettings.instance.prefs.setString(
-        'cal_$key', jsonEncode([for (final p in of(key)) [p.timeMs, p.x, p.y]]));
+    await AppSettings.instance.prefs.setString('cal_${_storageKey(key)}',
+        jsonEncode([for (final p in of(key)) [p.timeMs, p.x, p.y]]));
     notifyListeners();
   }
 

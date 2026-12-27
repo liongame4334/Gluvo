@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'algorithm.dart';
 import 'calibration.dart';
 import 'calibration_page.dart';
 import 'chart.dart';
@@ -101,7 +102,7 @@ class _HomePageState extends State<HomePage> {
           if (arrow != null) Icon(arrow, size: 44),
         ]),
         Text(
-          '${AppSettings.instance.unit} • ${calibrated ? 'ham + kalibrasyon' : 'ham'} • ${age == null ? 'veri yok' : age < 1 ? 'şimdi' : '$age dk önce'}',
+          '${AppSettings.instance.unit} • ${Algorithm.instance.active ? 'Sibionics orijinal' : 'ham'}${calibrated ? ' + kalibrasyon' : ''} • ${age == null ? 'veri yok' : age < 1 ? 'şimdi' : '$age dk önce'}',
           style: TextStyle(fontSize: 12, color: age != null && age >= 10 ? colorLow : null),
         ),
       ]),
@@ -201,9 +202,14 @@ class _HomePageState extends State<HomePage> {
     final service = SensorService.instance;
     final settings = AppSettings.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([service, settings, Calibrations.instance]),
+      listenable: Listenable.merge(
+          [service, settings, Calibrations.instance, Algorithm.instance]),
       builder: (context, _) {
         final latest = service.latest;
+        // Tarih ve gün hesabı algoritmadan bağımsız, ham kayıttan yapılır.
+        final rawLatest = service.hasSensor
+            ? ReadingStore.instance.latest(service.sensorId)
+            : null;
         final end = viewEnd ?? DateTime.now();
         final start = end.subtract(Duration(hours: hours));
         final readings = ReadingStore.instance.between(start, end);
@@ -216,9 +222,15 @@ class _HomePageState extends State<HomePage> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(flex: 5, child: _valueCard(latest)),
               const SizedBox(width: 8),
-              Expanded(flex: 3, child: _sensorCard(latest)),
+              Expanded(flex: 3, child: _sensorCard(rawLatest)),
             ]),
           ),
+          if (Algorithm.instance.active && Algorithm.instance.busy)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                  'Algoritma hesaplanıyor: ${Algorithm.instance.done} / ${Algorithm.instance.total}'),
+            ),
           if (service.loadingHistory)
             Padding(
               padding: const EdgeInsets.only(top: 8),

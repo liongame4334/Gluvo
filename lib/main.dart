@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'algorithm.dart';
 import 'home_page.dart';
 import 'sensor_page.dart';
 import 'sensor_service.dart';
@@ -10,6 +11,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppSettings.instance.load();
   await ReadingStore.instance.load();
+  Algorithm.instance.update(); // arka planda hesaplar
   SensorService.instance.init();
   runApp(const JugglucoApp());
 }

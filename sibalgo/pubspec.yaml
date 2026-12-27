@@ -1,0 +1,18 @@
+name: sibalgo
+description: Sibionics V1.1.6A algoritmasi (JugglucoNG, GPL-3) - iOS icin derlenir.
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        ffiPlugin: true

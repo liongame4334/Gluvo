@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import 'algorithm.dart';
 import 'chart.dart';
 import 'scan_page.dart';
 import 'sensor_service.dart';
@@ -185,7 +186,9 @@ class _SensorPageState extends State<SensorPage> {
   }
 
   Widget _loadingCard() {
-    final latest = service.latest;
+    final latest = service.hasSensor
+        ? ReadingStore.instance.latest(service.sensorId)
+        : null;
     double? progress;
     int? total;
     if (service.loadingHistory && latest != null && latest.index > 0) {
@@ -216,7 +219,8 @@ class _SensorPageState extends State<SensorPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([service, AppSettings.instance]),
+      listenable: Listenable.merge(
+          [service, AppSettings.instance, Algorithm.instance]),
       builder: (context, _) {
         final busy = service.link == LinkState.connecting || service.loadingHistory;
         final status = switch (service.link) {

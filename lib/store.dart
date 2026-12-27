@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'algorithm.dart';
 import 'calibration.dart';
 
 /// Uygulama ayarları. Eski sürümdeki anahtarlar korunuyor (ns_url, mac vb.).
@@ -19,6 +20,9 @@ class AppSettings extends ChangeNotifier {
   String nsUrl = '';
   String nsSecret = '';
   bool nsEnabled = false;
+  bool useOriginal = false;
+  // JugglucoNG'nin EU sensör için yedek değeri (YMWD016F kodu).
+  double sensitivity = 1.58;
 
   Future<void> load() async {
     prefs = await SharedPreferences.getInstance();
@@ -28,6 +32,20 @@ class AppSettings extends ChangeNotifier {
     nsUrl = prefs.getString('ns_url') ?? '';
     nsSecret = prefs.getString('ns_secret') ?? '';
     nsEnabled = prefs.getBool('ns_enabled') ?? false;
+    useOriginal = prefs.getBool('use_original') ?? false;
+    sensitivity = prefs.getDouble('sensitivity') ?? 1.58;
+  }
+
+  void setOriginal(bool v) {
+    useOriginal = v;
+    prefs.setBool('use_original', v);
+    notifyListeners();
+  }
+
+  void setSensitivity(double v) {
+    sensitivity = v;
+    prefs.setDouble('sensitivity', v);
+    notifyListeners();
   }
 
   void setLight(bool v) {
@@ -131,6 +149,20 @@ class ReadingStore {
   SplayTreeMap<int, Reading> _mapFor(String key) =>
       _data.putIfAbsent(key, () => SplayTreeMap<int, Reading>());
 
+  Iterable<String> get keys =>
+      _data.keys.where((k) => _data[k]!.isNotEmpty);
+
+  /// Sıra numarasına göre artan ham kayıtlar.
+  Iterable<Reading> all(String key) => _data[key]?.values ?? const <Reading>[];
+
+  /// Seçili algoritmanın değeri. Henüz hesaplanmadıysa null: ham değer
+  /// algoritma değeri gibi gösterilmez.
+  Reading? base(String key, Reading r) {
+    if (!Algorithm.instance.active) return r;
+    final v = Algorithm.instance.value(key, r.index);
+    return v == null ? null : Reading(r.index, r.timeMs, v, v * 18.0182, r.tempC);
+  }
+
   /// Kayıt yeniyse true döner.
   bool add(String sensorId, Reading r) {
     final map = _mapFor(keyFor(sensorId));
@@ -183,7 +215,10 @@ class ReadingStore {
       if (m.isEmpty || m[m.lastKey()]!.timeMs < a) continue;
       for (final r in m.values) {
         if (r.timeMs >= a && r.timeMs <= b && r.mgdl > 0) {
-          out.add(raw ? r : Calibrations.instance.apply(entry.key, r));
+          final v = base(entry.key, r);
+          if (v != null) {
+            out.add(raw ? v : Calibrations.instance.apply(entry.key, v));
+          }
         }
       }
     }
@@ -191,7 +226,7 @@ class ReadingStore {
     return out;
   }
 
-  /// [at] anından önceki 15 dakikanın ham eğimi (mg/dL/dk).
+  /// [at] anından önceki 15 dakikanın kalibrasyonsuz eğimi (mg/dL/dk).
   double? slope(DateTime at) {
     final list =
         between(at.subtract(const Duration(minutes: 15)), at, raw: true);
