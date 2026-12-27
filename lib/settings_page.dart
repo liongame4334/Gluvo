@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'algorithm.dart';
 import 'alerts.dart';
 import 'sensor_service.dart';
+import 'sounds.dart';
 import 'store.dart';
 
-const appVersion = '0.6.0';
+const appVersion = '0.7.0';
 
 /// Ayarlar ana menüsü: her konu kendi sayfasında.
 class SettingsPage extends StatelessWidget {
@@ -151,6 +152,34 @@ class AppearancePage extends StatelessWidget {
   }
 }
 
+Widget _tonePicker(String alarm) {
+  final s = AppSettings.instance;
+  return ListTile(
+    title: const Text('Ses'),
+    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+      DropdownButton<String>(
+        value: s.tone(alarm),
+        items: [
+          for (final e in AlarmSounds.names.entries)
+            DropdownMenuItem(value: e.key, child: Text(e.value)),
+        ],
+        onChanged: (v) {
+          if (v != null) s.setTone(alarm, v);
+        },
+      ),
+      IconButton(
+        tooltip: 'Dinle',
+        icon: const Icon(Icons.play_arrow),
+        onPressed: () async {
+          if (await Alerts.instance.requestPermission()) {
+            await Alerts.instance.preview(s.tone(alarm));
+          }
+        },
+      ),
+    ]),
+  );
+}
+
 class AlarmPage extends StatelessWidget {
   const AlarmPage({super.key});
 
@@ -180,6 +209,7 @@ class AlarmPage extends StatelessWidget {
                   s.formatMgdl(s.lowLimit),
                   () => s.setNumber('low_limit', (s.lowLimit - 5).clamp(55, 100)),
                   () => s.setNumber('low_limit', (s.lowLimit + 5).clamp(55, 100))),
+              _tonePicker('low'),
               const Divider(),
               SwitchListTile(
                 title: const Text('Yüksek şeker alarmı'),
@@ -191,6 +221,7 @@ class AlarmPage extends StatelessWidget {
                   s.formatMgdl(s.highLimit),
                   () => s.setNumber('high_limit', (s.highLimit - 10).clamp(140, 400)),
                   () => s.setNumber('high_limit', (s.highLimit + 10).clamp(140, 400))),
+              _tonePicker('high'),
               const Divider(),
               _stepper(
                   'Alarm tekrarı (dk)',
@@ -209,6 +240,7 @@ class AlarmPage extends StatelessWidget {
                   '${s.signalMinutes}',
                   () => s.setNumber('signal_min', (s.signalMinutes - 5).clamp(10, 60)),
                   () => s.setNumber('signal_min', (s.signalMinutes + 5).clamp(10, 60))),
+              _tonePicker('signal'),
             ]);
   }
 }

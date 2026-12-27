@@ -95,6 +95,16 @@ class AppSettings extends ChangeNotifier {
   int get signalMinutes => prefs.getInt('signal_min') ?? 20;
   int get notifyMinutes => prefs.getInt('notify_min') ?? 1;
 
+  /// [alarm]: low, high veya signal.
+  String tone(String alarm) =>
+      prefs.getString('tone_$alarm') ??
+      const {'low': 'siren', 'high': 'bip', 'signal': 'can'}[alarm]!;
+
+  void setTone(String alarm, String v) {
+    prefs.setString('tone_$alarm', v);
+    notifyListeners();
+  }
+
   void setBool(String key, bool v) {
     prefs.setBool(key, v);
     notifyListeners();

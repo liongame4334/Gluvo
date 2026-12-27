@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'sounds.dart';
 import 'store.dart';
 
 /// Bildirim ve alarmlar. Not: iOS'ta sessiz mod / Odak açıkken ses çıkmayabilir.
@@ -24,6 +25,7 @@ class Alerts {
         requestSoundPermission: false,
       ),
     ));
+    await AlarmSounds.install();
   }
 
   /// İzin yoksa iOS sorar. Verilmediyse false.
@@ -34,8 +36,10 @@ class Alerts {
     return ok ?? false;
   }
 
-  NotificationDetails _details(bool sound) => NotificationDetails(
+  NotificationDetails _details(bool sound, [String tone = 'default']) =>
+      NotificationDetails(
         iOS: DarwinNotificationDetails(
+          sound: sound ? AlarmSounds.fileFor(tone) : null,
           presentAlert: true,
           presentBanner: true,
           presentList: true,
@@ -43,8 +47,13 @@ class Alerts {
         ),
       );
 
-  Future<void> show(int id, String title, String body, {bool sound = true}) =>
-      _plugin.show(id, title, body, _details(sound));
+  Future<void> show(int id, String title, String body,
+          {bool sound = true, String tone = 'default'}) =>
+      _plugin.show(id, title, body, _details(sound, tone));
+
+  /// Seçilen sesi bildirim olarak çalar.
+  Future<void> preview(String tone) =>
+      show(_idLow, 'Alarm sesi', AlarmSounds.names[tone] ?? '', tone: tone);
 
   Future<void> test() => show(_idReading, 'Juggluco4iOS', 'Deneme bildirimi');
 
@@ -64,7 +73,8 @@ class Alerts {
       if (due(_lastLow, _s.repeatMinutes)) {
         _lastLow = now;
         alarmed = true;
-        await show(_idLow, 'DÜŞÜK ŞEKER: $value', 'Parmaktan ölçüp kontrol edin.');
+        await show(_idLow, 'DÜŞÜK ŞEKER: $value', 'Parmaktan ölçüp kontrol edin.',
+            tone: _s.tone('low'));
       }
     } else {
       _lastLow = null;
@@ -73,7 +83,8 @@ class Alerts {
       if (due(_lastHigh, _s.repeatMinutes)) {
         _lastHigh = now;
         alarmed = true;
-        await show(_idHigh, 'YÜKSEK ŞEKER: $value', 'Parmaktan ölçüp kontrol edin.');
+        await show(_idHigh, 'YÜKSEK ŞEKER: $value', 'Parmaktan ölçüp kontrol edin.',
+            tone: _s.tone('high'));
       }
     } else {
       _lastHigh = null;
@@ -98,7 +109,7 @@ class Alerts {
       'VERİ GELMİYOR',
       '${_s.signalMinutes} dakikadır sensörden değer alınamadı.',
       tz.TZDateTime.from(at, tz.UTC),
-      _details(true),
+      _details(true, _s.tone('signal')),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
