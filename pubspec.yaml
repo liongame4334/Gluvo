@@ -18,6 +18,8 @@ dependencies:
   timezone: ^0.9.4
   sibalgo:
     path: sibalgo
+  liveactivity:
+    path: liveactivity
 
 flutter:
   uses-material-design: true

@@ -6,6 +6,8 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import 'alerts.dart';
 import 'algorithm.dart';
+import 'insulin.dart';
+import 'live_activity.dart';
 import 'calibration.dart';
 import 'nightscout.dart';
 import 'sibionics_protocol.dart';
@@ -114,6 +116,7 @@ class SensorService extends ChangeNotifier {
     try {
       await Alerts.instance.cancelSignalLoss();
     } catch (_) {}
+    await LiveActivity.end();
     addLog('Bağlantı kullanıcı tarafından kesildi');
   }
 
@@ -369,6 +372,8 @@ class SensorService extends ChangeNotifier {
       _queueUpload(list);
       final r = latest;
       if (r == null) return;
+      await LiveActivity.update();
+      Insulin.instance.sync(); // bekleyen dozları da gönder
       try {
         await Alerts.instance.onReading(r);
       } catch (e) {

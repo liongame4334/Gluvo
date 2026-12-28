@@ -67,3 +67,17 @@ if "UNUserNotificationCenter" not in src:
     src = "import UserNotifications\n" + src
     open(path, "w").write(src)
 PY
+
+# Kilit ekrani gostergesi (Canli Etkinlik): izin ve widget eklentisi.
+ROOT="$HERE/.."
+python3 - "$ROOT/ios/Runner/Info.plist" <<'PY'
+import plistlib, sys
+path = sys.argv[1]
+with open(path, "rb") as f:
+    data = plistlib.load(f)
+data["NSSupportsLiveActivities"] = True
+with open(path, "wb") as f:
+    plistlib.dump(data, f)
+PY
+ruby -e "require 'xcodeproj'" 2>/dev/null || gem install xcodeproj --no-document || gem install xcodeproj --no-document --user-install
+ruby "$ROOT/liveactivity/widget/add_widget.rb" "$ROOT/ios"

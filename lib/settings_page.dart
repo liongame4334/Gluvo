@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'algorithm.dart';
 import 'alerts.dart';
+import 'live_activity.dart';
 import 'sensor_service.dart';
 import 'sounds.dart';
 import 'store.dart';
 
-const appVersion = '0.7.0';
+const appVersion = '0.9.0';
 
 /// Ayarlar ana menüsü: her konu kendi sayfasında.
 class SettingsPage extends StatelessWidget {
@@ -43,6 +44,9 @@ class SettingsPage extends StatelessWidget {
           item(Icons.notifications, 'Bildirimler',
               settings.notifyEveryReading ? 'Açık' : 'Kapalı',
               const NotificationPage()),
+          item(Icons.lock, 'Kilit ekranı ve grafik',
+              settings.liveActivity ? 'Gösterge açık' : 'Gösterge kapalı',
+              const LockScreenPage()),
           const SizedBox(height: 24),
           const Center(child: Text('Juggluco4iOS  •  sürüm $appVersion')),
         ]);
@@ -90,6 +94,49 @@ Future<void> _enable(BuildContext context, String key, bool v) async {
   }
   AppSettings.instance.setBool(key, v);
   if (key == 'signal_alarm' && !v) await Alerts.instance.cancelSignalLoss();
+}
+
+class LockScreenPage extends StatelessWidget {
+  const LockScreenPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppSettings.instance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kilit ekranı ve grafik')),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([s, LiveActivity.status]),
+        builder: (context, _) => ListView(children: [
+          SwitchListTile(
+            title: const Text('Kilit ekranında şeker göstergesi'),
+            subtitle: const Text(
+                'iOS 16.1 veya üstü. En çok 8 saat açık kalır; uygulamayı açınca süre yenilenir.'),
+            value: s.liveActivity,
+            onChanged: (v) async {
+              s.setBool('live_activity', v);
+              if (v) {
+                await LiveActivity.update();
+              } else {
+                await LiveActivity.end();
+              }
+            },
+          ),
+          if (s.liveActivity && LiveActivity.status.value != null)
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(LiveActivity.status.value!),
+            ),
+          SwitchListTile(
+            title: const Text('Grafikte tahmin çizgisi'),
+            subtitle: const Text(
+                'Yalnızca son eğilimi uzatır. İnsülin veya yemek kararı için kullanma.'),
+            value: s.showPrediction,
+            onChanged: (v) => s.setBool('show_prediction', v),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 class AppearancePage extends StatelessWidget {

@@ -27,7 +27,7 @@ class CalibrationPage extends StatelessWidget {
     return ok ?? false;
   }
 
-  Future<void> _add(BuildContext context) async {
+  Future<void> add(BuildContext context) async {
     final settings = AppSettings.instance;
     final id = SensorService.instance.sensorId;
     final store = ReadingStore.instance;
@@ -93,7 +93,7 @@ class CalibrationPage extends StatelessWidget {
       appBar: AppBar(title: const Text('Kalibrasyon')),
       floatingActionButton: service.hasSensor
           ? FloatingActionButton.extended(
-              onPressed: () => _add(context),
+              onPressed: () => add(context),
               icon: const Icon(Icons.add),
               label: const Text('Ölçüm ekle'),
             )

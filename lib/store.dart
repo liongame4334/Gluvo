@@ -105,6 +105,9 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get liveActivity => prefs.getBool('live_activity') ?? true;
+  bool get showPrediction => prefs.getBool('show_prediction') ?? true;
+
   void setBool(String key, bool v) {
     prefs.setBool(key, v);
     notifyListeners();

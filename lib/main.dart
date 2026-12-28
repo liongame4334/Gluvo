@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'alerts.dart';
 import 'algorithm.dart';
 import 'home_page.dart';
+import 'insulin.dart';
+import 'live_activity.dart';
 import 'sensor_page.dart';
 import 'sensor_service.dart';
 import 'settings_page.dart';
@@ -55,8 +57,30 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int tab = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    LiveActivity.update();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Kilit ekranı göstergesi yalnızca uygulama öndeyken başlatılabilir.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      LiveActivity.update();
+      Insulin.instance.sync();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,8 +97,8 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'TIR'),
-          NavigationDestination(icon: Icon(Icons.show_chart), label: 'Ana ekran'),
+          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'İstatistikler'),
+          NavigationDestination(icon: Icon(Icons.show_chart), label: 'Ana sayfa'),
           NavigationDestination(icon: Icon(Icons.sensors), label: 'Sensör'),
           NavigationDestination(icon: Icon(Icons.settings), label: 'Ayarlar'),
         ],

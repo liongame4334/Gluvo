@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import 'algorithm.dart';
 import 'calibration.dart';
-import 'calibration_page.dart';
 import 'chart.dart';
+import 'entry_sheet.dart';
+import 'insulin.dart';
+import 'metrics.dart';
 import 'sensor_service.dart';
 import 'store.dart';
 
@@ -19,9 +22,11 @@ class _HomePageState extends State<HomePage> {
   static const ranges = {'1H': 1, '3H': 3, '6H': 6, '12H': 12, '24H': 24, '3D': 72};
   // Resmi süre 14 gün; JugglucoNG EU sensörde beklenen süreyi ~23,8 gün alıyor.
   static const sensorDays = 24;
+  static const periods = {1: 'Bugün', 7: '7 gün', 14: '14 gün', 30: '30 gün'};
 
   Timer? _tick;
   int hours = 3;
+  int period = 1;
   DateTime? viewEnd; // null = canlı (şu an)
 
   @override
@@ -58,144 +63,324 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  /// Son 15 dakikadaki eğim. Veri eskiyse null.
-  double? _slope(Reading latest) {
-    if (DateTime.now().difference(latest.time).inMinutes >= 10) return null;
-    return ReadingStore.instance.slope(latest.time);
-  }
-
-  IconData? _arrow(double? s) {
-    if (s == null) return null;
-    if (s >= 3) return Icons.keyboard_double_arrow_up;
-    if (s >= 2) return Icons.north;
-    if (s >= 1) return Icons.north_east;
-    if (s > -1) return Icons.east;
-    if (s > -2) return Icons.south_east;
-    if (s > -3) return Icons.south;
-    return Icons.keyboard_double_arrow_down;
-  }
-
-  Widget _valueCard(Reading? latest) {
+  /// Büyük değer kutusu: solu yuvarlak, sağı az yuvarlak.
+  Widget _valueCard(Reading? latest, Trend trend) {
     final scheme = Theme.of(context).colorScheme;
+    final s = AppSettings.instance;
     final age = latest == null ? null : DateTime.now().difference(latest.time).inMinutes;
     final old = age == null || age >= 10;
-    final arrow = latest == null ? null : _arrow(_slope(latest));
     final calibrated = Calibrations.instance
         .of(ReadingStore.keyFor(SensorService.instance.sensorId))
         .isNotEmpty;
+    final d = trend.delta;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      height: 132,
+      padding: const EdgeInsets.fromLTRB(28, 8, 16, 8),
       decoration: BoxDecoration(
         color: old ? scheme.surfaceContainerHigh : scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(36),
+        borderRadius: const BorderRadius.horizontal(
+            left: Radius.circular(66), right: Radius.circular(18)),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(latest == null ? '---' : AppSettings.instance.format(latest),
-                  style: const TextStyle(fontSize: 68)),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Expanded(
+          child: Row(children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(latest == null ? '---' : s.format(latest),
+                    style: TextStyle(fontSize: 72, color: scheme.onPrimaryContainer)),
+              ),
             ),
-          ),
-          if (arrow != null) Icon(arrow, size: 44),
-        ]),
+            if (!old)
+              Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Transform.rotate(
+                  angle: trend.angle * math.pi / 180,
+                  child: Icon(Icons.arrow_forward, size: 46, color: scheme.onPrimaryContainer),
+                ),
+                if (d != null)
+                  Text('${d >= 0 ? '+' : '-'}${s.formatMgdl(d.abs())}',
+                      style: TextStyle(fontSize: 14, color: scheme.onPrimaryContainer)),
+              ]),
+          ]),
+        ),
         Text(
-          '${AppSettings.instance.unit} • ${Algorithm.instance.active ? 'Sibionics orijinal' : 'ham'}${calibrated ? ' + kalibrasyon' : ''} • ${age == null ? 'veri yok' : age < 1 ? 'şimdi' : '$age dk önce'}',
-          style: TextStyle(fontSize: 12, color: age != null && age >= 10 ? colorLow : null),
+          '${s.unit} • ${Algorithm.instance.active ? 'Sibionics orijinal' : 'ham'}${calibrated ? ' + kal.' : ''} • ${age == null ? 'veri yok' : age < 1 ? 'şimdi' : '$age dk önce'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11, color: age != null && age >= 10 ? colorLow : null),
         ),
       ]),
     );
   }
 
-  Widget _sensorCard(Reading? latest) {
+  /// Sensör kutusu: gürültü, ad, gün. Arka plan sensör ömrü kadar dolar.
+  Widget _sensorCard(Reading? rawLatest, Trend trend) {
     final service = SensorService.instance;
     final scheme = Theme.of(context).colorScheme;
     int? day;
-    if (latest != null) {
+    var progress = 0.0;
+    if (rawLatest != null) {
       // Sensör dakikada bir kayıt üretir: başlangıç = son kayıt - sıra no.
-      final start = latest.time.subtract(Duration(minutes: latest.index));
-      day = DateTime.now().difference(start).inDays + 1;
+      final start = rawLatest.time.subtract(Duration(minutes: rawLatest.index));
+      final elapsed = DateTime.now().difference(start);
+      day = elapsed.inDays + 1;
+      progress = (elapsed.inMinutes / (sensorDays * 1440)).clamp(0.0, 1.0).toDouble();
     }
+    final noise = trend.noise;
+    final noiseColor = noise == null
+        ? scheme.onSurfaceVariant
+        : noise < 10
+            ? colorGood
+            : noise < 25
+                ? const Color(0xFF9CCC65)
+                : noise < 60
+                    ? const Color(0xFFE5B53D)
+                    : colorLow;
+    final connected = service.link == LinkState.connected;
     final name = service.sensorName;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
+    return ClipRRect(
+      borderRadius: const BorderRadius.horizontal(
+          left: Radius.circular(36), right: Radius.circular(56)),
+      child: Container(
+        height: 132,
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(28),
+        child: Stack(children: [
+          FractionallySizedBox(
+            widthFactor: progress,
+            heightFactor: 1,
+            child: ColoredBox(color: colorGood.withAlpha(60)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 10, 8),
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Icon(connected ? Icons.graphic_eq : Icons.sensors_off,
+                        color: connected ? noiseColor : colorLow, size: 20),
+                    const SizedBox(width: 6),
+                    Text(noise == null ? '-' : noise.toStringAsFixed(1).replaceAll('.', ','),
+                        style: TextStyle(color: noiseColor, fontSize: 15)),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(name.isEmpty ? 'Sensör yok' : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(day == null ? '-' : '$day / $sensorDays',
+                      style: const TextStyle(fontSize: 22)),
+                ]),
+          ),
+        ]),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(
-          service.link == LinkState.connected ? Icons.sensors : Icons.sensors_off,
-          color: service.link == LinkState.connected ? colorGood : colorLow,
-          size: 20,
-        ),
-        Text(name.isEmpty ? 'Sensör yok' : name,
-            maxLines: 1, overflow: TextOverflow.ellipsis),
-        Text(day == null ? '-' : 'Gün $day / $sensorDays',
-            style: const TextStyle(fontSize: 16)),
-        const SizedBox(height: 4),
-        LinearProgressIndicator(value: day == null ? 0 : (day / sensorDays).clamp(0.0, 1.0).toDouble()),
-      ]),
     );
   }
 
   Widget _rangeBar() {
     final scheme = Theme.of(context).colorScheme;
-    Widget button(Widget child, bool selected, VoidCallback onTap) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Container(
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected ? scheme.primaryContainer : null,
-                borderRadius: BorderRadius.circular(16),
+    Widget button(Widget child, bool selected, VoidCallback onTap, {int flex = 2}) => Expanded(
+          flex: flex,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Material(
+              color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(selected ? 20 : 8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: onTap,
+                child: SizedBox(height: 40, child: Center(child: child)),
               ),
-              child: child,
             ),
           ),
         );
-    return Row(children: [
-      button(const Icon(Icons.calendar_month, size: 20), false, _pickDate),
-      for (final e in ranges.entries)
-        button(Text(e.key), hours == e.value, () => setState(() => hours = e.value)),
-    ]);
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Row(children: [
+        button(const Icon(Icons.calendar_month, size: 20), true, _pickDate),
+        for (final e in ranges.entries)
+          button(
+            FittedBox(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (hours == e.value) const Icon(Icons.schedule, size: 16),
+                if (hours == e.value) const SizedBox(width: 3),
+                Text(e.key, style: const TextStyle(fontWeight: FontWeight.w600)),
+              ]),
+            ),
+            hours == e.value,
+            () => setState(() => hours = e.value),
+            flex: hours == e.value ? 3 : 2,
+          ),
+      ]),
+    );
   }
 
-  Widget _stat(String title, String value) => Expanded(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 12)),
-              Text(value, style: const TextStyle(fontSize: 22, color: colorGood)),
-            ]),
+  Widget _statBox(Widget child, {int flex = 3, Color? color}) => Expanded(
+        flex: flex,
+        child: Container(
+          height: 66,
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: color ??
+                Color.alphaBlend(
+                    colorGood.withAlpha(30), Theme.of(context).colorScheme.surfaceContainerHigh),
+            borderRadius: BorderRadius.circular(18),
           ),
+          child: child,
         ),
       );
 
-  Widget _todayStats() {
+  Widget _stat(String title, String value) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, maxLines: 1, style: const TextStyle(fontSize: 12)),
+        FittedBox(child: Text(value, style: const TextStyle(fontSize: 21, color: colorGood))),
+      ]);
+
+  Widget _stats() {
     final s = AppSettings.instance;
+    final scheme = Theme.of(context).colorScheme;
     final now = DateTime.now();
-    final list = ReadingStore.instance.between(DateTime(now.year, now.month, now.day), now);
+    final from = DateTime(now.year, now.month, now.day - (period - 1));
+    final list = ReadingStore.instance.between(from, now);
     var tir = '-', avg = '-', gmi = '-';
+    var share = 0.0;
     if (list.isNotEmpty) {
       final inRange =
           list.where((r) => r.mgdl >= s.targetLow && r.mgdl <= s.targetHigh).length;
       final mean = list.fold<double>(0, (sum, r) => sum + r.mgdl) / list.length;
-      tir = '%${(inRange * 100 / list.length).round()}';
+      share = inRange / list.length;
+      tir = '${(share * 100).round()}%';
       avg = s.formatMgdl(mean);
-      gmi = '%${(3.31 + 0.02392 * mean).toStringAsFixed(1)}';
+      gmi = '${(3.31 + 0.02392 * mean).toStringAsFixed(1).replaceAll('.', ',')}%';
     }
     return Row(children: [
-      _stat('Bugün TIR', tir),
-      _stat('Ortalama', avg),
-      _stat('A1C (GMI)', gmi),
+      _statBox(
+        color: scheme.surfaceContainerHigh,
+        PopupMenuButton<int>(
+          initialValue: period,
+          onSelected: (v) => setState(() => period = v),
+          itemBuilder: (_) => [
+            for (final e in periods.entries) PopupMenuItem(value: e.key, child: Text(e.value)),
+          ],
+          child: Center(
+            child: FittedBox(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(periods[period]!,
+                    style: TextStyle(color: scheme.primary, fontWeight: FontWeight.bold)),
+                Icon(Icons.unfold_more, size: 18, color: scheme.primary),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      _statBox(Row(children: [
+        Expanded(child: _stat('TIR', tir)),
+        Container(
+          width: 5,
+          alignment: Alignment.bottomCenter,
+          child: FractionallySizedBox(
+            heightFactor: share,
+            child: Container(
+                decoration: BoxDecoration(
+                    color: colorGood, borderRadius: BorderRadius.circular(3))),
+          ),
+        ),
+      ])),
+      _statBox(_stat('Ortalama', avg), flex: 4),
+      _statBox(_stat('A1C (GMI)', gmi), flex: 4),
     ]);
   }
+
+  String _noteKey(Reading r) =>
+      'note_${ReadingStore.keyFor(SensorService.instance.sensorId)}_${r.timeMs}';
+
+  Future<void> _editNote(Reading r) async {
+    final prefs = AppSettings.instance.prefs;
+    final key = _noteKey(r);
+    var text = prefs.getString(key) ?? '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Not • ${hm(r.time)}'),
+        content: TextFormField(
+          initialValue: text,
+          autofocus: true,
+          onChanged: (v) => text = v,
+          decoration: const InputDecoration(hintText: 'Yemek, insülin, spor...'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(c, text), child: const Text('Kaydet')),
+        ],
+      ),
+    );
+    if (result == null) return;
+    if (result.trim().isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, result.trim());
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Satırda gösterilecek o dakikaya ait insülin ve not.
+  String _rowText(Reading r) => [
+        for (final d in Insulin.instance.doses)
+          if (d.timeMs >= r.timeMs - 30000 && d.timeMs < r.timeMs + 30000) d.label,
+        if (AppSettings.instance.prefs.getString(_noteKey(r)) != null)
+          AppSettings.instance.prefs.getString(_noteKey(r))!,
+      ].join(' • ');
+
+  /// Son bir saatin ölçümleri (en yeni üstte).
+  Widget _recent(List<Reading> recent) {
+    final scheme = Theme.of(context).colorScheme;
+    final s = AppSettings.instance;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Column(children: [
+        for (var i = 0; i < recent.length; i++)
+          Container(
+            color: i == 0 ? scheme.surfaceContainerHigh : scheme.surfaceContainer,
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
+            child: Row(children: [
+              Text(hm(recent[i].time),
+                  style: TextStyle(fontSize: 16, fontWeight: i == 0 ? FontWeight.bold : null)),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Ekle',
+                icon: const Icon(Icons.add, size: 18),
+                onPressed: () => showEntrySheet(context,
+                    at: recent[i].time, onNote: () => _editNote(recent[i])),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(_rowText(recent[i]),
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              Text(s.format(recent[i]), style: const TextStyle(fontSize: 22)),
+              const SizedBox(width: 16),
+              Transform.rotate(
+                angle: Trend.from(recent.sublist(i, math.min(i + 30, recent.length))).angle *
+                    math.pi /
+                    180,
+                child: Icon(Icons.arrow_forward, size: 20, color: scheme.onSurfaceVariant),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _pad(Widget child) =>
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -203,71 +388,85 @@ class _HomePageState extends State<HomePage> {
     final settings = AppSettings.instance;
     return ListenableBuilder(
       listenable: Listenable.merge(
-          [service, settings, Calibrations.instance, Algorithm.instance]),
+          [service, settings, Calibrations.instance, Algorithm.instance, Insulin.instance]),
       builder: (context, _) {
         final latest = service.latest;
         // Tarih ve gün hesabı algoritmadan bağımsız, ham kayıttan yapılır.
-        final rawLatest = service.hasSensor
-            ? ReadingStore.instance.latest(service.sensorId)
-            : null;
-        final end = viewEnd ?? DateTime.now();
-        final start = end.subtract(Duration(hours: hours));
-        final readings = ReadingStore.instance.between(start, end);
+        final rawLatest =
+            service.hasSensor ? ReadingStore.instance.latest(service.sensorId) : null;
+        final trend = Trend.of(latest);
+        final now = DateTime.now();
+        final live = viewEnd == null;
+        final fresh = latest != null && now.difference(latest.time).inMinutes < 5;
+        final predict = settings.showPrediction &&
+            live &&
+            fresh &&
+            hours <= 6 &&
+            trend.velocity != null;
+        final dataEnd = viewEnd ?? now;
+        final start = dataEnd.subtract(Duration(hours: hours));
+        // Tahmin açıksa sağda boşluk bırak.
+        final end = predict ? dataEnd.add(Duration(minutes: hours * 10)) : dataEnd;
+        final readings = ReadingStore.instance.between(start, dataEnd);
         final recent = ReadingStore.instance
-            .between(DateTime.now().subtract(const Duration(hours: 1)), DateTime.now())
+            .between(now.subtract(const Duration(hours: 1)), now)
             .reversed
             .toList();
-        return ListView(padding: const EdgeInsets.all(12), children: [
-          IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(flex: 5, child: _valueCard(latest)),
-              const SizedBox(width: 8),
-              Expanded(flex: 3, child: _sensorCard(rawLatest)),
-            ]),
-          ),
-          if (Algorithm.instance.active && Algorithm.instance.busy)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                  'Algoritma hesaplanıyor: ${Algorithm.instance.done} / ${Algorithm.instance.total}'),
-            ),
-          if (service.loadingHistory)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(children: [
+        return Stack(children: [
+          ListView(padding: const EdgeInsets.only(top: 12, bottom: 90), children: [
+            _pad(Row(children: [
+              Expanded(flex: 7, child: _valueCard(latest, trend)),
+              const SizedBox(width: 6),
+              Expanded(flex: 3 + 1, child: _sensorCard(rawLatest, trend)),
+            ])),
+            if (Algorithm.instance.active && Algorithm.instance.busy)
+              _pad(Text(
+                  'Algoritma hesaplanıyor: ${Algorithm.instance.done} / ${Algorithm.instance.total}')),
+            if (service.loadingHistory)
+              _pad(Column(children: [
+                const SizedBox(height: 8),
                 const LinearProgressIndicator(),
                 Text('Geçmiş veriler alınıyor: ${service.sessionReceived}'),
-              ]),
+              ])),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 340,
+              child: GlucoseChart(
+                readings: readings,
+                start: start,
+                end: end,
+                onPan: _pan,
+                velocity: predict ? trend.velocity : null,
+                doses: Insulin.instance.doses,
+                fingersticks: service.hasSensor
+                    ? Calibrations.instance.of(ReadingStore.keyFor(service.sensorId))
+                    : const [],
+              ),
             ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 300,
-            child: GlucoseChart(readings: readings, start: start, end: end, onPan: _pan),
+            if (!live)
+              TextButton.icon(
+                onPressed: () => setState(() => viewEnd = null),
+                icon: const Icon(Icons.fast_forward),
+                label: Text(
+                    '${dataEnd.day}.${dataEnd.month}.${dataEnd.year} ${hm(dataEnd)} • Şimdiye dön'),
+              ),
+            const SizedBox(height: 10),
+            _pad(_rangeBar()),
+            const SizedBox(height: 14),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: _stats()),
+            const SizedBox(height: 12),
+            _pad(_recent(recent)),
+          ]),
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton(
+              heroTag: 'entry',
+              tooltip: 'İnsülin veya kalibrasyon ekle',
+              onPressed: () => showEntrySheet(context),
+              child: const Icon(Icons.add),
+            ),
           ),
-          if (viewEnd != null)
-            TextButton.icon(
-              onPressed: () => setState(() => viewEnd = null),
-              icon: const Icon(Icons.fast_forward),
-              label: Text('${end.day}.${end.month}.${end.year} ${hm(end)} • Şimdiye dön'),
-            ),
-          const SizedBox(height: 8),
-          _rangeBar(),
-          const SizedBox(height: 8),
-          FilledButton.tonalIcon(
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const CalibrationPage())),
-            icon: const Icon(Icons.bloodtype),
-            label: const Text('Kalibrasyon'),
-          ),
-          const SizedBox(height: 8),
-          _todayStats(),
-          const SizedBox(height: 8),
-          for (final r in recent)
-            ListTile(
-              dense: true,
-              leading: Text(hm(r.time), style: const TextStyle(fontSize: 14)),
-              trailing: Text(settings.format(r), style: const TextStyle(fontSize: 20)),
-            ),
         ]);
       },
     );
