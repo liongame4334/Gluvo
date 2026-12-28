@@ -11,6 +11,7 @@ import 'live_activity.dart';
 import 'calibration.dart';
 import 'nightscout.dart';
 import 'sibionics_protocol.dart';
+import 'smoothing.dart';
 import 'store.dart';
 
 enum LinkState { disconnected, connecting, connected }
@@ -370,8 +371,10 @@ class SensorService extends ChangeNotifier {
     // Algoritma seçiliyse önce hesapla, sonra yükle.
     Algorithm.instance.update().then((_) async {
       _queueUpload(list);
-      final r = latest;
-      if (r == null) return;
+      final measured = latest;
+      if (measured == null) return;
+      // Çok düşük değerler yumuşatmayla gizlenmesin.
+      final r = measured.mgdl < 54 ? measured : Smoothing.current(measured)!;
       await LiveActivity.update();
       Insulin.instance.sync(); // bekleyen dozları da gönder
       try {
@@ -412,10 +415,20 @@ class SensorService extends ChangeNotifier {
         if (batch.isEmpty) break;
         nsLastAttempt = DateTime.now();
         final cal = Calibrations.instance;
+        final smoothed = <int, double>{};
+        if (_settings.smoothMode != 0 && _settings.smoothSent) {
+          DateTime at(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
+          for (final r in Smoothing.range(
+              at(batch.first.eventTimeMs), at(batch.last.eventTimeMs), true)) {
+            smoothed[r.timeMs] = r.mgdl.toDouble();
+          }
+        }
         final err = await NightscoutUploader(_settings.nsUrl, _settings.nsSecret)
             .upload(
           batch,
           mgdl: (e) {
+            final soft = smoothed[e.eventTimeMs];
+            if (soft != null) return soft;
             final v = algo.active ? algo.value(calKey, e.index) : null;
             return cal.value(
                 calKey, v == null ? e.rawMgdl : v * 18.0182, e.eventTimeMs);

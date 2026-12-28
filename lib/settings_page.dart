@@ -4,10 +4,11 @@ import 'algorithm.dart';
 import 'alerts.dart';
 import 'live_activity.dart';
 import 'sensor_service.dart';
+import 'smoothing.dart';
 import 'sounds.dart';
 import 'store.dart';
 
-const appVersion = '0.11.0';
+const appVersion = '0.12.0';
 
 /// Ayarlar ana menüsü: her konu kendi sayfasında.
 class SettingsPage extends StatelessWidget {
@@ -42,6 +43,11 @@ class SettingsPage extends StatelessWidget {
           item(Icons.functions, 'Algoritma',
               settings.useOriginal ? 'Sibionics orijinal' : 'Ham veri',
               const AlgorithmPage()),
+          item(
+              Icons.waves,
+              'Yumuşatma ve gürültü',
+              const ['Kapalı', 'Gürültü filtresi', 'Ortalama'][settings.smoothMode],
+              const SmoothingPage()),
           item(Icons.cloud_upload, 'Nightscout',
               settings.nsEnabled ? 'Etkin' : 'Kapalı', const NightscoutPage()),
           item(Icons.alarm, 'Alarmlar', 'Düşük, yüksek, veri kesilmesi',
@@ -185,6 +191,71 @@ class TargetPage extends StatelessWidget {
                 subtitle: Text(
                     'Alarm sınırları ayrıdır; Alarmlar sekmesinden ayarlanır. 70-180 en çok kullanılan TIR aralığıdır.'),
               ),
+            ]);
+  }
+}
+
+class SmoothingPage extends StatelessWidget {
+  const SmoothingPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppSettings.instance;
+    void number(String key, int v) {
+      s.setNumber(key, v);
+      LiveActivity.update();
+    }
+
+    return _Sub(
+        'Yumuşatma ve gürültü',
+        (context) => [
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: Smoothing.off, label: Text('Kapalı')),
+                  ButtonSegment(value: Smoothing.kalman, label: Text('Filtre')),
+                  ButtonSegment(value: Smoothing.average, label: Text('Ortalama')),
+                ],
+                selected: {s.smoothMode},
+                onSelectionChanged: (v) => number('smooth_mode', v.first),
+              ),
+              ListTile(
+                title: Text(const [
+                  'Değerler olduğu gibi gösterilir.',
+                  'Gürültü filtresi (önerilen): tek tük sıçramaları büyük ölçüde yok sayar, devam eden yükseliş ve düşüşü takip eder.',
+                  'Seçilen süre içindeki değerlerin ortalaması alınır.',
+                ][s.smoothMode]),
+              ),
+              if (s.smoothMode == Smoothing.average)
+                Wrap(spacing: 8, children: [
+                  for (final m in Smoothing.windows)
+                    ChoiceChip(
+                      label: Text('$m dk'),
+                      selected: s.smoothMinutes == m,
+                      onSelected: (_) => number('smooth_minutes', m),
+                    ),
+                ]),
+              if (s.smoothMode != Smoothing.off) ...[
+                const Divider(),
+                const ListTile(title: Text('Nerede uygulansın?')),
+                for (final (key, title, value) in [
+                  ('smooth_chart', 'Grafik', s.smoothChart),
+                  ('smooth_current', 'Güncel değer, ok, alarmlar, kilit ekranı', s.smoothCurrent),
+                  ('smooth_sent', 'Nightscout\'a gönderilen', s.smoothSent),
+                ])
+                  SwitchListTile(
+                    title: Text(title),
+                    value: value,
+                    onChanged: (v) {
+                      s.setBool(key, v);
+                      LiveActivity.update();
+                    },
+                  ),
+                const ListTile(
+                  leading: Icon(Icons.info_outline),
+                  title: Text(
+                      'Yumuşatma, ani düşüşü birkaç dakika geç gösterebilir. Belirtiniz varsa parmaktan ölçün. 54 mg/dL altındaki ölçümde alarm yumuşatılmamış değeri kullanır. Kayıtlı veriler değişmez.'),
+                ),
+              ],
             ]);
   }
 }

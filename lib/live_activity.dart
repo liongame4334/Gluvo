@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'metrics.dart';
 import 'sensor_service.dart';
+import 'smoothing.dart';
 import 'store.dart';
 
 /// iOS kilit ekranındaki canlı şeker göstergesi (Canlı Etkinlik).
@@ -17,12 +18,12 @@ class LiveActivity {
     final s = AppSettings.instance;
     if (!s.liveActivity || _busy) return;
     final service = SensorService.instance;
-    final latest = service.latest;
+    final latest = Smoothing.current(service.latest);
     if (latest == null) return;
     _busy = true;
     try {
       final from = latest.time.subtract(const Duration(hours: 3));
-      final list = ReadingStore.instance.between(from, latest.time);
+      final list = Smoothing.range(from, latest.time, s.smoothChart);
       final step = (list.length / 45).ceil().clamp(1, 1000).toInt();
       final xs = <double>[], ys = <double>[];
       // Son ölçüm her zaman listede olsun diye sondan başla.

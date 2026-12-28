@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'smoothing.dart';
 import 'store.dart';
 
 /// Eğim, gürültü ve delta. Hesap JugglucoNG'nin TrendEngine'inden uyarlandı.
@@ -14,11 +15,16 @@ class Trend {
 
   static Trend of(Reading? latest) {
     if (latest == null) return const Trend();
-    final list = ReadingStore.instance
-        .between(latest.time.subtract(const Duration(minutes: 25)), latest.time)
-        .reversed
-        .toList(); // en yeni başta
-    return from(list);
+    final since = latest.time.subtract(const Duration(minutes: 25));
+    final raw = ReadingStore.instance.between(since, latest.time).reversed.toList();
+    final settings = AppSettings.instance;
+    // en yeni başta
+    final shown = settings.smoothMode != 0 && settings.smoothCurrent
+        ? Smoothing.range(since, latest.time, true).reversed.toList()
+        : raw;
+    final t = from(shown);
+    // Gürültü göstergesi her zaman yumuşatılmamış veriden hesaplanır.
+    return Trend(velocity: t.velocity, delta: t.delta, noise: from(raw).noise);
   }
 
   /// [list] en yeni ölçüm başta olacak şekilde sıralı olmalı.

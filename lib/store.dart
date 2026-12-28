@@ -108,6 +108,12 @@ class AppSettings extends ChangeNotifier {
   bool get liveActivity => prefs.getBool('live_activity') ?? true;
   bool get showPrediction => prefs.getBool('show_prediction') ?? true;
 
+  int get smoothMode => prefs.getInt('smooth_mode') ?? 0;
+  int get smoothMinutes => prefs.getInt('smooth_minutes') ?? 5;
+  bool get smoothChart => prefs.getBool('smooth_chart') ?? true;
+  bool get smoothCurrent => prefs.getBool('smooth_current') ?? true;
+  bool get smoothSent => prefs.getBool('smooth_sent') ?? true;
+
   void setBool(String key, bool v) {
     prefs.setBool(key, v);
     notifyListeners();

@@ -10,6 +10,7 @@ import 'entry_sheet.dart';
 import 'insulin.dart';
 import 'metrics.dart';
 import 'sensor_service.dart';
+import 'smoothing.dart';
 import 'store.dart';
 
 class HomePage extends StatefulWidget {
@@ -390,7 +391,7 @@ class _HomePageState extends State<HomePage> {
       listenable: Listenable.merge(
           [service, settings, Calibrations.instance, Algorithm.instance, Insulin.instance]),
       builder: (context, _) {
-        final latest = service.latest;
+        final latest = Smoothing.current(service.latest);
         // Tarih ve gün hesabı algoritmadan bağımsız, ham kayıttan yapılır.
         final rawLatest =
             service.hasSensor ? ReadingStore.instance.latest(service.sensorId) : null;
@@ -407,9 +408,9 @@ class _HomePageState extends State<HomePage> {
         final start = dataEnd.subtract(Duration(hours: hours));
         // Tahmin açıksa sağda boşluk bırak.
         final end = predict ? dataEnd.add(Duration(minutes: hours * 10)) : dataEnd;
-        final readings = ReadingStore.instance.between(start, dataEnd);
-        final recent = ReadingStore.instance
-            .between(now.subtract(const Duration(hours: 1)), now)
+        final readings = Smoothing.range(start, dataEnd, settings.smoothChart);
+        final recent = Smoothing.range(
+                now.subtract(const Duration(hours: 1)), now, settings.smoothCurrent)
             .reversed
             .toList();
         return Stack(children: [
