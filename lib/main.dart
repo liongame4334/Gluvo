@@ -8,6 +8,7 @@ import 'live_activity.dart';
 import 'sensor_page.dart';
 import 'sensor_service.dart';
 import 'settings_page.dart';
+import 'stats_page.dart';
 import 'store.dart';
 
 Future<void> main() async {
@@ -86,11 +87,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: IndexedStack(index: tab, children: const [
-          Center(child: Text('TIR istatistikleri 4. bölümde eklenecek')),
-          HomePage(),
-          SensorPage(),
-          SettingsPage(),
+        child: IndexedStack(index: tab, children: [
+          StatsPage(active: tab == 0),
+          const HomePage(),
+          const SensorPage(),
+          const SettingsPage(),
         ]),
       ),
       bottomNavigationBar: NavigationBar(

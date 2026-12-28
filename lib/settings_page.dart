@@ -7,7 +7,7 @@ import 'sensor_service.dart';
 import 'sounds.dart';
 import 'store.dart';
 
-const appVersion = '0.9.0';
+const appVersion = '0.11.0';
 
 /// Ayarlar ana menüsü: her konu kendi sayfasında.
 class SettingsPage extends StatelessWidget {
@@ -32,8 +32,13 @@ class SettingsPage extends StatelessWidget {
         return ListView(padding: const EdgeInsets.all(12), children: [
           Text('Ayarlar', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
-          item(Icons.palette, 'Görünüm', 'Tema, renk, birim, hedef aralığı',
+          item(Icons.palette, 'Görünüm', 'Tema, renk, birim',
               const AppearancePage()),
+          item(
+              Icons.straighten,
+              'Alt ve üst sınır',
+              '${settings.formatMgdl(settings.targetLow)} - ${settings.formatMgdl(settings.targetHigh)} ${settings.unit}',
+              const TargetPage()),
           item(Icons.functions, 'Algoritma',
               settings.useOriginal ? 'Sibionics orijinal' : 'Ham veri',
               const AlgorithmPage()),
@@ -139,16 +144,57 @@ class LockScreenPage extends StatelessWidget {
   }
 }
 
+/// TIR, grafik bandı ve renkler bu sınırlara göre hesaplanır.
+class TargetPage extends StatelessWidget {
+  const TargetPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppSettings.instance;
+    void target(double low, double high) {
+      if (low >= 55 && high <= 250 && high - low >= 30) {
+        s.setTargets(low, high);
+        LiveActivity.update();
+      }
+    }
+
+    return _Sub(
+        'Alt ve üst sınır',
+        (context) => [
+              _stepper(
+                  'Alt sınır (${s.unit})',
+                  s.formatMgdl(s.targetLow),
+                  () => target(s.targetLow - 1, s.targetHigh),
+                  () => target(s.targetLow + 1, s.targetHigh)),
+              _stepper(
+                  'Üst sınır (${s.unit})',
+                  s.formatMgdl(s.targetHigh),
+                  () => target(s.targetLow, s.targetHigh - 2),
+                  () => target(s.targetLow, s.targetHigh + 2)),
+              const ListTile(title: Text('Hazır aralıklar')),
+              Wrap(spacing: 8, children: [
+                for (final (low, high) in const [(70.0, 180.0), (70.0, 140.0), (65.0, 162.0)])
+                  ChoiceChip(
+                    label: Text('${s.formatMgdl(low)} - ${s.formatMgdl(high)}'),
+                    selected: s.targetLow == low && s.targetHigh == high,
+                    onSelected: (_) => target(low, high),
+                  ),
+              ]),
+              const ListTile(
+                title: Text('TIR, grafikteki yeşil bant ve renkler bu aralığa göre değişir.'),
+                subtitle: Text(
+                    'Alarm sınırları ayrıdır; Alarmlar sekmesinden ayarlanır. 70-180 en çok kullanılan TIR aralığıdır.'),
+              ),
+            ]);
+  }
+}
+
 class AppearancePage extends StatelessWidget {
   const AppearancePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final s = AppSettings.instance;
-    void target(double low, double high) {
-      if (low >= 55 && high <= 250 && high - low >= 30) s.setTargets(low, high);
-    }
-
     return _Sub(
         'Görünüm',
         (context) => [
@@ -184,17 +230,6 @@ class AppearancePage extends StatelessWidget {
                 selected: {s.useMgdl},
                 onSelectionChanged: (v) => s.setMgdl(v.first),
               ),
-              const Divider(),
-              _stepper(
-                  'Hedef alt sınır',
-                  s.formatMgdl(s.targetLow),
-                  () => target(s.targetLow - 1, s.targetHigh),
-                  () => target(s.targetLow + 1, s.targetHigh)),
-              _stepper(
-                  'Hedef üst sınır',
-                  s.formatMgdl(s.targetHigh),
-                  () => target(s.targetLow, s.targetHigh - 2),
-                  () => target(s.targetLow, s.targetHigh + 2)),
             ]);
   }
 }
