@@ -78,6 +78,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      SensorService.instance.resume();
       LiveActivity.update();
       Insulin.instance.sync();
     }

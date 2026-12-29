@@ -8,7 +8,7 @@ import 'smoothing.dart';
 import 'sounds.dart';
 import 'store.dart';
 
-const appVersion = '0.14.0';
+const appVersion = '0.15.0';
 
 /// Ayarlar ana menüsü: her konu kendi sayfasında.
 class SettingsPage extends StatelessWidget {

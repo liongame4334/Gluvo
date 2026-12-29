@@ -50,7 +50,6 @@ class SensorService extends ChangeNotifier {
   Timer? _batteryTimer;
   BluetoothCharacteristic? _batteryChar;
   int _session = 0; // eski bağlantı denemelerini geçersiz kılmak için
-  int _retries = 0;
   int _lastIndex = 1;
 
   final Map<int, V120Entry> _pendingUpload = {};
@@ -98,7 +97,6 @@ class SensorService extends ChangeNotifier {
     sensorName = name.isEmpty ? 'Sensör' : name;
     _device = device;
     wantConnected = true;
-    _retries = 0;
     await _settings.prefs.setString('sensor_id', sensorId);
     await _settings.prefs.setString('sensor_name', sensorName);
     await _settings.prefs.setBool('want_connected', true);
@@ -141,6 +139,9 @@ class SensorService extends ChangeNotifier {
     }
   }
 
+  /// Bağlantı isteğini iOS'a bırakır. autoConnect isteği zaman aşımına uğramaz:
+  /// sensör menzile girince, uygulama uyurken bile, iOS bağlanıp uygulamayı
+  /// uyandırır. Kopunca da flutter_blue_plus isteği kendiliğinden yeniler.
   Future<void> _connect() async {
     final device = _device;
     if (device == null || !wantConnected) return;
@@ -149,12 +150,25 @@ class SensorService extends ChangeNotifier {
 
     _retryTimer?.cancel();
     link = LinkState.connecting;
-    sessionReceived = 0;
-    // Daha önce alınan son kayıttan devam et; ilk bağlantıda 1'den başlar.
-    _lastIndex = _store.latest(sensorId)?.index ?? 1;
     notifyListeners();
 
+    var wasUp = false;
+    await _stateSub?.cancel();
+    if (stale()) return;
+    _stateSub = device.connectionState.listen((s) {
+      if (stale()) return;
+      if (s == BluetoothConnectionState.connected && !wasUp) {
+        wasUp = true;
+        _setup(device, session);
+      } else if (s == BluetoothConnectionState.disconnected && wasUp) {
+        wasUp = false;
+        addLog('Bağlantı koptu; sensör menzile girince kendiliğinden bağlanacak');
+        _onLinkLost();
+      }
+    });
+
     try {
+      // Kütüphane Bluetooth durumunu öğrenmeden autoConnect isteği göndermez.
       if (FlutterBluePlus.adapterStateNow != BluetoothAdapterState.on) {
         addLog('Bluetooth bekleniyor...');
         await FlutterBluePlus.adapterState
@@ -162,7 +176,26 @@ class SensorService extends ChangeNotifier {
             .first;
         if (stale()) return;
       }
+      addLog('Sensör bekleniyor...');
+      await device.connect(autoConnect: true, mtu: null);
+    } catch (e) {
+      if (stale()) return;
+      addLog('HATA: $e');
+      _retryLater();
+    }
+  }
 
+  /// Her (yeniden) bağlanmada servisleri açar ve kimlik doğrular.
+  Future<void> _setup(BluetoothDevice device, int session) async {
+    bool stale() => session != _session || !device.isConnected;
+
+    link = LinkState.connecting;
+    sessionReceived = 0;
+    // Daha önce alınan son kayıttan devam et; ilk bağlantıda 1'den başlar.
+    _lastIndex = _store.latest(sensorId)?.index ?? 1;
+    notifyListeners();
+
+    try {
       final mac = _parseMac(_settings.mac);
       addLog(mac == null
           ? 'MAC yok: sıfırlarla denenecek'
@@ -174,22 +207,6 @@ class SensorService extends ChangeNotifier {
         notifyListeners();
         return;
       }
-
-      addLog('Bağlanılıyor...');
-      await device.connect(timeout: const Duration(seconds: 20));
-      if (stale()) return;
-
-      var wasUp = false;
-      await _stateSub?.cancel();
-      _stateSub = device.connectionState.listen((s) {
-        if (stale()) return;
-        if (s == BluetoothConnectionState.connected) wasUp = true;
-        if (s == BluetoothConnectionState.disconnected && wasUp) {
-          wasUp = false;
-          addLog('Bağlantı koptu');
-          _scheduleRetry();
-        }
-      });
 
       addLog('Bağlandı, servisler aranıyor');
       final services = await device.discoverServices();
@@ -225,13 +242,27 @@ class SensorService extends ChangeNotifier {
       addLog('Bildirimler açık, kimlik doğrulama gönderiliyor');
       await _send(SibionicsProtocol.buildAuthPacket(mac, key), 'auth');
     } catch (e) {
-      if (stale()) return;
+      if (stale()) return; // koptuysa iOS zaten yeniden bağlanacak
       addLog('HATA: $e');
-      try {
-        await device.disconnect();
-      } catch (_) {}
-      if (!stale()) _scheduleRetry();
+      _retryLater();
     }
+  }
+
+  /// Bağlıyken bir şey ters gittiyse bağlantıyı baştan kur.
+  Future<void> _retryLater() async {
+    final session = ++_session;
+    _onLinkLost();
+    await _stateSub?.cancel();
+    try {
+      await _device?.disconnect();
+    } catch (_) {}
+    if (session != _session || !wantConnected) return;
+    _retryTimer = Timer(const Duration(seconds: 3), _connect);
+  }
+
+  /// Uygulama öne gelince: bağlı değilsek isteği tazele.
+  void resume() {
+    if (hasSensor && wantConnected && link != LinkState.connected) _connect();
   }
 
   /// Standart Bluetooth pil servisi (180F / 2A19).
@@ -251,19 +282,12 @@ class SensorService extends ChangeNotifier {
     }
   }
 
-  void _scheduleRetry() {
+  void _onLinkLost() {
     _batteryTimer?.cancel();
     _batteryChar = null;
     _stopLoading();
     _writeChar = null;
-    link = LinkState.disconnected;
-    _retryTimer?.cancel();
-    if (wantConnected) {
-      _retries++;
-      final wait = _retries < 6 ? _retries * 5 : 30;
-      addLog('$wait sn sonra yeniden denenecek');
-      _retryTimer = Timer(Duration(seconds: wait), _connect);
-    }
+    link = wantConnected ? LinkState.connecting : LinkState.disconnected;
     notifyListeners();
   }
 
@@ -317,7 +341,6 @@ class SensorService extends ChangeNotifier {
       switch (r.handshake!) {
         case ResponseType.authAccepted:
           addLog('*** KİMLİK DOĞRULAMA KABUL EDİLDİ ***');
-          _retries = 0;
           _startLoading(20);
           // Önce el sıkışma bitsin, sonra pil okunsun; saatte bir yenilensin.
           _batteryTimer?.cancel();
