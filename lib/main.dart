@@ -4,6 +4,7 @@ import 'alerts.dart';
 import 'algorithm.dart';
 import 'home_page.dart';
 import 'insulin.dart';
+import 'l10n.dart';
 import 'live_activity.dart';
 import 'sensor_page.dart';
 import 'sensor_service.dart';
@@ -86,25 +87,31 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (_, __) => Scaffold(
       body: SafeArea(
-        child: IndexedStack(index: tab, children: [
+        child: IndexedStack(
+            key: ValueKey(AppSettings.instance.lang),
+            index: tab,
+            children: [
           StatsPage(active: tab == 0),
-          const HomePage(),
-          const SensorPage(),
-          const SettingsPage(),
+          HomePage(),
+          SensorPage(),
+          SettingsPage(),
         ]),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'İstatistikler'),
-          NavigationDestination(icon: Icon(Icons.show_chart), label: 'Ana sayfa'),
-          NavigationDestination(icon: Icon(Icons.sensors), label: 'Sensör'),
-          NavigationDestination(icon: Icon(Icons.settings), label: 'Ayarlar'),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.bar_chart), label: tr('İstatistikler')),
+          NavigationDestination(icon: const Icon(Icons.show_chart), label: tr('Ana sayfa')),
+          NavigationDestination(icon: const Icon(Icons.sensors), label: tr('Sensör')),
+          NavigationDestination(icon: const Icon(Icons.settings), label: tr('Ayarlar')),
         ],
       ),
+    ),
     );
   }
 }

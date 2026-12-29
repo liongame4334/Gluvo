@@ -45,6 +45,13 @@ class AppSettings extends ChangeNotifier {
     sensitivity = prefs.getDouble('sensitivity') ?? 1.58;
   }
 
+  String get lang => prefs.getString('lang') ?? 'tr';
+
+  void setLang(String v) {
+    prefs.setString('lang', v);
+    notifyListeners();
+  }
+
   void setOriginal(bool v) {
     useOriginal = v;
     prefs.setBool('use_original', v);
