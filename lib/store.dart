@@ -108,6 +108,8 @@ class AppSettings extends ChangeNotifier {
   bool get liveActivity => prefs.getBool('live_activity') ?? true;
   bool get showPrediction => prefs.getBool('show_prediction') ?? true;
 
+  /// Ölçüm bildirimi kaç saniye sonra silinsin; 0 = silme.
+  int get notifyClearSec => prefs.getInt('notify_clear_sec') ?? 5;
   int get smoothMode => prefs.getInt('smooth_mode') ?? 0;
   int get smoothMinutes => prefs.getInt('smooth_minutes') ?? 5;
   bool get smoothChart => prefs.getBool('smooth_chart') ?? true;

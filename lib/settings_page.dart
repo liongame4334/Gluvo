@@ -8,7 +8,7 @@ import 'smoothing.dart';
 import 'sounds.dart';
 import 'store.dart';
 
-const appVersion = '0.12.0';
+const appVersion = '0.14.0';
 
 /// Ayarlar ana menüsü: her konu kendi sayfasında.
 class SettingsPage extends StatelessWidget {
@@ -416,6 +416,20 @@ class NotificationPage extends StatelessWidget {
                 title: const Text('Bildirim sesi'),
                 value: s.notifySound,
                 onChanged: (v) => s.setBool('notify_sound', v),
+              ),
+              const ListTile(
+                title: Text('Bildirimi sil (saniye sonra)'),
+                subtitle: Text(
+                    'Akıllı saatte her ölçümün yeni bildirim olarak gelmesi için. Alarmlar silinmez.'),
+              ),
+              SegmentedButton<int>(
+                segments: [
+                  for (final n in const [0, 5, 10, 15, 30])
+                    ButtonSegment(value: n, label: Text(n == 0 ? 'Silme' : '$n')),
+                ],
+                selected: {s.notifyClearSec},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => s.setNumber('notify_clear_sec', v.first),
               ),
               const ListTile(title: Text('Sıklık (dakika)')),
               SegmentedButton<int>(

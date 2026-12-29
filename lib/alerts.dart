@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -9,7 +11,9 @@ class Alerts {
   Alerts._();
   static final Alerts instance = Alerts._();
 
-  static const _idReading = 1, _idLow = 2, _idHigh = 3, _idSignal = 4;
+  // Ölçüm bildirimleri 100-109 arasında sırayla numara alır: saat aynı
+  // numarayı "güncelleme" sayıp göstermeyebilir.
+  static const _idReading = 100, _idLow = 2, _idHigh = 3, _idSignal = 4;
 
   final _plugin = FlutterLocalNotificationsPlugin();
   int _lastReadingMs = 0;
@@ -48,14 +52,30 @@ class Alerts {
       );
 
   Future<void> show(int id, String title, String body,
-          {bool sound = true, String tone = 'default'}) =>
-      _plugin.show(id, title, body, _details(sound, tone));
+      {bool sound = true, String tone = 'default'}) async {
+    // Eskisi silinmezse iOS "güncelleme" sayar ve saate yeni bildirim gitmez.
+    await _plugin.cancel(id);
+    await _plugin.show(id, title, body, _details(sound, tone));
+  }
+
+  /// Ölçüm bildirimi: öncekini siler, istenirse bir süre sonra kendini de siler.
+  Future<void> _showReading(String title, String body, {bool sound = true}) async {
+    final old = _s.prefs.getInt('notify_last_id') ?? _idReading;
+    final id = _idReading + (old - _idReading + 1) % 10;
+    await _plugin.cancel(old);
+    await _s.prefs.setInt('notify_last_id', id);
+    await show(id, title, body, sound: sound);
+    final seconds = _s.notifyClearSec;
+    if (seconds > 0) {
+      Timer(Duration(seconds: seconds), () => _plugin.cancel(id));
+    }
+  }
 
   /// Seçilen sesi bildirim olarak çalar.
   Future<void> preview(String tone) =>
       show(_idLow, 'Alarm sesi', AlarmSounds.names[tone] ?? '', tone: tone);
 
-  Future<void> test() => show(_idReading, 'Juggluco4iOS', 'Deneme bildirimi');
+  Future<void> test() => _showReading('Juggluco4iOS', 'Deneme bildirimi');
 
   /// Kalibrasyon/algoritma uygulanmış güncel değer geldiğinde çağrılır.
   Future<void> onReading(Reading r) async {
@@ -92,7 +112,7 @@ class Alerts {
 
     if (_s.notifyEveryReading && !alarmed && due(_lastNotify, _s.notifyMinutes)) {
       _lastNotify = now;
-      await show(_idReading, value, 'Son ölçüm ${_hm(r.time)}', sound: _s.notifySound);
+      await _showReading(value, 'Son ölçüm ${_hm(r.time)}', sound: _s.notifySound);
     }
 
     await _scheduleSignalLoss(r);
