@@ -7,6 +7,7 @@ import 'calibration.dart';
 import 'chart.dart';
 import 'insulin.dart';
 import 'sensor_service.dart';
+import 'l10n.dart';
 import 'store.dart';
 
 const _veryLowColor = Color(0xFFB03A3A);
@@ -124,7 +125,7 @@ class StatsPage extends StatefulWidget {
 }
 
 class _StatsPageState extends State<StatsPage> {
-  static const periods = {1: 'Bugün', 7: '7 gün', 14: '14 gün', 30: '30 gün', 90: '90 gün'};
+  static Map<int, String> get periods => {1: tr('Bugün'), 7: tr('7 gün'), 14: tr('14 gün'), 30: tr('30 gün'), 90: tr('90 gün')};
 
   late final Listenable _changes = Listenable.merge(
       [AppSettings.instance, Calibrations.instance, Algorithm.instance, Insulin.instance]);
@@ -182,11 +183,11 @@ class _StatsPageState extends State<StatsPage> {
     final low = s.formatMgdl(s.targetLow.toDouble());
     final high = s.formatMgdl(s.targetHigh.toDouble());
     final rows = [
-      (4, 'Çok yüksek (>${s.formatMgdl(250)})', _veryHighColor),
-      (3, 'Yüksek (>$high)', colorHigh),
-      (2, 'Hedefte ($low-$high)', colorGood),
-      (1, 'Düşük (<$low)', colorLow),
-      (0, 'Çok düşük (<${s.formatMgdl(54)})', _veryLowColor),
+      (4, trf('Çok yüksek (>{0})', [s.formatMgdl(250)]), _veryHighColor),
+      (3, trf('Yüksek (>{0})', [high]), colorHigh),
+      (2, trf('Hedefte ({0}-{1})', [low, high]), colorGood),
+      (1, trf('Düşük (<{0})', [low]), colorLow),
+      (0, trf('Çok düşük (<{0})', [s.formatMgdl(54)]), _veryLowColor),
     ];
     return Column(children: [
       for (final (i, label, color) in rows)
@@ -224,15 +225,15 @@ class _StatsPageState extends State<StatsPage> {
           ]),
         );
     return Wrap(spacing: 8, runSpacing: 12, children: [
-      item('Ortalama', s.formatMgdl(st.mean)),
+      item(tr('Ortalama'), s.formatMgdl(st.mean)),
       item('A1C (GMI)',
           '${(3.31 + 0.02392 * st.mean).toStringAsFixed(1).replaceAll('.', ',')}%'),
-      item('Sapma (SD)', s.formatMgdl(st.sd)),
-      item('Değişkenlik', '${cv.round()}%', cv <= 36 ? colorGood : colorHigh),
-      item('En düşük', s.formatMgdl(st.min)),
-      item('En yüksek', s.formatMgdl(st.max)),
-      item('Düşük atağı', '${st.lowEpisodes}', st.lowEpisodes == 0 ? colorGood : colorLow),
-      item('Veri', '${(st.coverage * 100).round()}%'),
+      item(tr('Sapma (SD)'), s.formatMgdl(st.sd)),
+      item(tr('Değişkenlik'), '${cv.round()}%', cv <= 36 ? colorGood : colorHigh),
+      item(tr('En düşük'), s.formatMgdl(st.min)),
+      item(tr('En yüksek'), s.formatMgdl(st.max)),
+      item(tr('Düşük atağı'), '${st.lowEpisodes}', st.lowEpisodes == 0 ? colorGood : colorLow),
+      item(tr('Veri'), '${(st.coverage * 100).round()}%'),
     ]);
   }
 
@@ -247,10 +248,10 @@ class _StatsPageState extends State<StatsPage> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(d.count == 0
-                    ? 'Şeker verisi yok'
-                    : 'Hedefte ${(d.inRange * 100 / d.count).round()}% • Ort. ${s.formatMgdl(d.sum / d.count)}'),
+                    ? tr('Şeker verisi yok')
+                    : trf('Hedefte {0}% • Ort. {1}', [(d.inRange * 100 / d.count).round(), s.formatMgdl(d.sum / d.count)])),
                 if (d.rapid > 0 || d.long > 0)
-                  Text('İnsülin: hızlı ${_units(d.rapid)} Ü, uzun ${_units(d.long)} Ü',
+                  Text(trf('İnsülin: hızlı {0} Ü, uzun {1} Ü', [_units(d.rapid), _units(d.long)]),
                       style: const TextStyle(fontSize: 12)),
               ]),
             ),
@@ -275,15 +276,15 @@ class _StatsPageState extends State<StatsPage> {
       ]),
       const SizedBox(height: 10),
       if (st.count == 0)
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(40),
-          child: Center(child: Text('Bu dönemde veri yok')),
+          child: Center(child: Text(tr('Bu dönemde veri yok'))),
         )
       else ...[
-        _card('Aralıkta kalma (TIR)', _ranges(st)),
-        _card('Özet', _summary(st)),
+        _card(tr('Aralıkta kalma (TIR)'), _ranges(st)),
+        _card(tr('Özet'), _summary(st)),
         _card(
-          'Günün saatlerine göre',
+          tr('Günün saatlerine göre'),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
               height: 220,
@@ -292,14 +293,14 @@ class _StatsPageState extends State<StatsPage> {
                 painter: _ProfilePainter(st.profile, scheme),
               ),
             ),
-            const Text(
-                'Çizgi: ortanca. Koyu alan: ölçümlerin ortadaki %50\'si. Açık alan: %80\'i.',
+            Text(
+                tr('Çizgi: ortanca. Koyu alan: ölçümlerin ortadaki %50\'si. Açık alan: %80\'i.'),
                 style: TextStyle(fontSize: 12)),
           ]),
         ),
-        _card('Günler', _days(st)),
-        const Text(
-            'GMI tahmini bir değerdir, en az 14 günlük veriyle anlamlıdır; laboratuvar HbA1c yerine geçmez.',
+        _card(tr('Günler'), _days(st)),
+        Text(
+            tr('GMI tahmini bir değerdir, en az 14 günlük veriyle anlamlıdır; laboratuvar HbA1c yerine geçmez.'),
             style: TextStyle(fontSize: 12)),
       ],
     ]);

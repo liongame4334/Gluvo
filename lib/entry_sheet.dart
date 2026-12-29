@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'package:flutter/material.dart';
 
 import 'calibration_page.dart';
@@ -18,24 +19,24 @@ Future<void> showEntrySheet(BuildContext context,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
           leading: const Icon(Icons.vaccines),
-          title: const Text('İnsülin gir'),
+          title: Text(tr('İnsülin gir')),
           onTap: () => Navigator.pop(c, 'insulin'),
         ),
         if (canCalibrate)
           ListTile(
             leading: const Icon(Icons.bloodtype),
-            title: const Text('Kalibrasyon (parmaktan ölçüm)'),
+            title: Text(tr('Kalibrasyon (parmaktan ölçüm)')),
             onTap: () => Navigator.pop(c, 'cal'),
           ),
         if (onNote != null)
           ListTile(
             leading: const Icon(Icons.edit_note),
-            title: const Text('Not ekle'),
+            title: Text(tr('Not ekle')),
             onTap: () => Navigator.pop(c, 'note'),
           ),
         ListTile(
           leading: const Icon(Icons.list),
-          title: const Text('Girilen kayıtlar / sil'),
+          title: Text(tr('Girilen kayıtlar / sil')),
           onTap: () => Navigator.pop(c, 'list'),
         ),
       ]),
@@ -72,18 +73,18 @@ Future<void> _addInsulin(BuildContext context, DateTime? at) async {
       .toList();
   final warnings = [
     if (near.isNotEmpty)
-      '${hm(near.last.time)} için zaten ${near.last.label} kayıtlı. Aynı dozu iki kez girmeyin.',
-    if (dose.units > 30) '${dose.label} yüksek bir doz. Doğru yazdığınızdan emin olun.',
+      trf('{0} için zaten {1} kayıtlı. Aynı dozu iki kez girmeyin.', [hm(near.last.time), near.last.label]),
+    if (dose.units > 30) trf('{0} yüksek bir doz. Doğru yazdığınızdan emin olun.', [dose.label]),
   ];
   if (warnings.isNotEmpty) {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('${dose.label} kaydedilsin mi?'),
+        title: Text(trf('{0} kaydedilsin mi?', [dose.label])),
         content: Text(warnings.join('\n\n')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Kaydet')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Vazgeç'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Kaydet'))),
         ],
       ),
     );
@@ -91,12 +92,12 @@ Future<void> _addInsulin(BuildContext context, DateTime? at) async {
   }
   final messenger = ScaffoldMessenger.of(context);
   messenger.showSnackBar(
-      SnackBar(content: Text('${dose.label} kaydedildi • ${hm(dose.time)}')));
+      SnackBar(content: Text(trf('{0} kaydedildi • {1}', [dose.label, hm(dose.time)]))));
   await Insulin.instance.add(dose);
   final error = Insulin.instance.error;
   if (error != null) {
     messenger.showSnackBar(
-        SnackBar(content: Text('$error. Daha sonra tekrar denenecek.')));
+        SnackBar(content: Text(trf('{0}. Daha sonra tekrar denenecek.', [error]))));
   }
 }
 
@@ -129,7 +130,7 @@ class _InsulinDialogState extends State<_InsulinDialog> {
   void _submit() {
     final units = double.tryParse(input.trim().replaceAll(',', '.'));
     if (units == null || units <= 0 || units > 100) {
-      setState(() => error = '0 ile 100 ünite arasında bir sayı girin');
+      setState(() => error = tr('0 ile 100 ünite arasında bir sayı girin'));
       return;
     }
     Navigator.pop(context, Dose(time.millisecondsSinceEpoch, units, kind));
@@ -139,7 +140,7 @@ class _InsulinDialogState extends State<_InsulinDialog> {
   Widget build(BuildContext context) {
     final today = time.day == DateTime.now().day;
     return AlertDialog(
-      title: const Text('İnsülin'),
+      title: Text(tr('İnsülin')),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
@@ -147,7 +148,7 @@ class _InsulinDialogState extends State<_InsulinDialog> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (v) => input = v,
             decoration: InputDecoration(
-                labelText: 'Doz', suffixText: 'ünite', errorText: error),
+                labelText: tr('Doz'), suffixText: tr('ünite'), errorText: error),
           ),
           for (var i = 0; i < Dose.kinds.length; i++)
             RadioListTile<int>(
@@ -161,13 +162,13 @@ class _InsulinDialogState extends State<_InsulinDialog> {
           OutlinedButton.icon(
             onPressed: _pickTime,
             icon: const Icon(Icons.schedule),
-            label: Text('${today ? 'Bugün' : 'Dün'} ${hm(time)}'),
+            label: Text('${today ? tr('Bugün') : tr('Dün')} ${hm(time)}'),
           ),
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
-        FilledButton(onPressed: _submit, child: const Text('Kaydet')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Vazgeç'))),
+        FilledButton(onPressed: _submit, child: Text(tr('Kaydet'))),
       ],
     );
   }
@@ -179,7 +180,7 @@ class EntriesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Girilen kayıtlar')),
+      appBar: AppBar(title: Text(tr('Girilen kayıtlar'))),
       body: ListenableBuilder(
         listenable: Insulin.instance,
         builder: (context, _) {
@@ -188,7 +189,7 @@ class EntriesPage extends StatelessWidget {
           return ListView(children: [
             ListTile(
               leading: const Icon(Icons.bloodtype),
-              title: const Text('Kalibrasyonlar'),
+              title: Text(tr('Kalibrasyonlar')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const CalibrationPage())),
@@ -196,29 +197,29 @@ class EntriesPage extends StatelessWidget {
             const Divider(),
             if (Insulin.instance.error != null)
               ListTile(title: Text(Insulin.instance.error!)),
-            if (doses.isEmpty) const ListTile(title: Text('İnsülin kaydı yok')),
+            if (doses.isEmpty) ListTile(title: Text(tr('İnsülin kaydı yok'))),
             for (final d in doses)
               ListTile(
                 leading: const Icon(Icons.vaccines),
                 title: Text('${d.label}  •  ${Dose.kinds[d.kind]}'),
                 subtitle: Text(
                     '${d.time.day}.${d.time.month}.${d.time.year} ${hm(d.time)}'
-                    '${ns ? (d.synced ? ' • Nightscout ✓' : ' • gönderilmeyi bekliyor') : ''}'),
+                    '${ns ? (d.synced ? ' • Nightscout ✓' : ' • ${tr('gönderilmeyi bekliyor')}') : ''}'),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (c) => AlertDialog(
-                        title: const Text('Emin misiniz?'),
-                        content: Text('${d.label} (${hm(d.time)}) kaydı silinecek.'),
+                        title: Text(tr('Emin misiniz?')),
+                        content: Text(trf('{0} ({1}) kaydı silinecek.', [d.label, hm(d.time)])),
                         actions: [
                           TextButton(
                               onPressed: () => Navigator.pop(c, false),
-                              child: const Text('Vazgeç')),
+                              child: Text(tr('Vazgeç'))),
                           FilledButton(
                               onPressed: () => Navigator.pop(c, true),
-                              child: const Text('Sil')),
+                              child: Text(tr('Sil'))),
                         ],
                       ),
                     );

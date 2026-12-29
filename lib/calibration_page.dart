@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'package:flutter/material.dart';
 
 import 'calibration.dart';
@@ -19,8 +20,8 @@ class CalibrationPage extends StatelessWidget {
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Evet')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Vazgeç'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Evet'))),
         ],
       ),
     );
@@ -37,26 +38,26 @@ class CalibrationPage extends StatelessWidget {
         ? null
         : store.base(ReadingStore.keyFor(id), latestRaw);
     if (sensor == null || DateTime.now().difference(sensor.time).inMinutes > 5) {
-      _message(context, 'Güncel sensör değeri yok. Bağlantıyı bekleyin.');
+      _message(context, tr('Güncel sensör değeri yok. Bağlantıyı bekleyin.'));
       return;
     }
     var input = '';
     final text = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Parmaktan ölçüm'),
+        title: Text(tr('Parmaktan ölçüm')),
         content: TextField(
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (v) => input = v,
           decoration: InputDecoration(
             suffixText: settings.unit,
-            helperText: 'Şu an yaptığınız ölçümü girin',
+            helperText: tr('Şu an yaptığınız ölçümü girin'),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(c, input), child: const Text('Devam')),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Vazgeç'))),
+          FilledButton(onPressed: () => Navigator.pop(c, input), child: Text(tr('Devam'))),
         ],
       ),
     );
@@ -64,21 +65,21 @@ class CalibrationPage extends StatelessWidget {
     final number = double.tryParse(text.trim().replaceAll(',', '.'));
     final mgdl = number == null ? null : (settings.useMgdl ? number : number * 18.0182);
     if (mgdl == null || mgdl < 40 || mgdl > 400) {
-      _message(context, 'Geçersiz değer (40-400 mg/dL arası olmalı).');
+      _message(context, tr('Geçersiz değer (40-400 mg/dL arası olmalı).'));
       return;
     }
     final slope = store.slope(sensor.time);
     final warnings = [
       if (slope != null && slope.abs() > 1)
-        'Şekeriniz hızlı değişiyor; sabitken kalibre etmek daha doğru olur.',
+        tr('Şekeriniz hızlı değişiyor; sabitken kalibre etmek daha doğru olur.'),
       if ((mgdl - sensor.mgdl).abs() > sensor.mgdl * 0.3)
-        'Ölçüm ile sensör arasında büyük fark var. Ellerinizi yıkayıp tekrar ölçün.',
+        tr('Ölçüm ile sensör arasında büyük fark var. Ellerinizi yıkayıp tekrar ölçün.'),
     ];
     final ok = await _confirm(
         context,
-        'Kaydedilsin mi?',
-        'Sensör (kalibrasyonsuz): ${settings.format(sensor)}\n'
-            'Parmak: ${settings.formatMgdl(mgdl)} ${settings.unit}'
+        tr('Kaydedilsin mi?'),
+        trf('Sensör (kalibrasyonsuz): {0}\n', [settings.format(sensor)])
+            trf('Parmak: {0} {1}', [settings.formatMgdl(mgdl), settings.unit])
             '${warnings.isEmpty ? '' : '\n\n${warnings.join('\n')}'}');
     if (!ok) return;
     await Calibrations.instance.add(
@@ -90,12 +91,12 @@ class CalibrationPage extends StatelessWidget {
     final settings = AppSettings.instance;
     final service = SensorService.instance;
     return Scaffold(
-      appBar: AppBar(title: const Text('Kalibrasyon')),
+      appBar: AppBar(title: Text(tr('Kalibrasyon'))),
       floatingActionButton: service.hasSensor
           ? FloatingActionButton.extended(
               onPressed: () => add(context),
               icon: const Icon(Icons.add),
-              label: const Text('Ölçüm ekle'),
+              label: Text(tr('Ölçüm ekle')),
             )
           : null,
       body: ListenableBuilder(
@@ -104,13 +105,13 @@ class CalibrationPage extends StatelessWidget {
           final key = ReadingStore.keyFor(service.sensorId);
           final points = Calibrations.instance.of(key).reversed.toList();
           if (points.isEmpty) {
-            return const Center(child: Text('Kalibrasyon yok'));
+            return Center(child: Text(tr('Kalibrasyon yok')));
           }
           return ListView(padding: const EdgeInsets.only(bottom: 90), children: [
             for (final p in points)
               ListTile(
                 title: Text(
-                    'Parmak ${settings.formatMgdl(p.y)}  •  Sensör ${settings.formatMgdl(p.x)}'),
+                    trf('Parmak {0}  •  Sensör {1}', [settings.formatMgdl(p.y), settings.formatMgdl(p.x)])),
                 subtitle: Text(() {
                   final t = DateTime.fromMillisecondsSinceEpoch(p.timeMs);
                   return '${t.day}.${t.month}.${t.year} ${hm(t)}';
@@ -118,8 +119,8 @@ class CalibrationPage extends StatelessWidget {
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
-                    final ok = await _confirm(context, 'Emin misiniz?',
-                        'Bu kalibrasyon silinecek ve değerler yeniden hesaplanacak.');
+                    final ok = await _confirm(context, tr('Emin misiniz?'),
+                        tr('Bu kalibrasyon silinecek ve değerler yeniden hesaplanacak.'));
                     if (ok) await Calibrations.instance.remove(key, p);
                   },
                 ),

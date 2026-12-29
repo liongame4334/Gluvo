@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -46,7 +47,7 @@ class LiveActivity {
         'ys': ys,
       });
     } catch (e) {
-      status.value = 'Kilit ekranı göstergesi açılamadı: $e';
+      status.value = trf('Kilit ekranı göstergesi açılamadı: {0}', [e]);
     } finally {
       _busy = false;
     }

@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -116,7 +117,7 @@ class SensorService extends ChangeNotifier {
       await Alerts.instance.cancelSignalLoss();
     } catch (_) {}
     await LiveActivity.end();
-    addLog('Bağlantı kullanıcı tarafından kesildi');
+    addLog(tr('Bağlantı kullanıcı tarafından kesildi'));
   }
 
   Future<void> _teardown() async {
@@ -135,7 +136,7 @@ class SensorService extends ChangeNotifier {
     try {
       await _device?.disconnect();
     } catch (e) {
-      addLog('Kesme hatası: $e');
+      addLog(trf('Kesme hatası: {0}', [e]));
     }
   }
 
@@ -162,7 +163,7 @@ class SensorService extends ChangeNotifier {
         _setup(device, session);
       } else if (s == BluetoothConnectionState.disconnected && wasUp) {
         wasUp = false;
-        addLog('Bağlantı koptu; sensör menzile girince kendiliğinden bağlanacak');
+        addLog(tr('Bağlantı koptu; sensör menzile girince kendiliğinden bağlanacak'));
         _onLinkLost();
       }
     });
@@ -170,17 +171,17 @@ class SensorService extends ChangeNotifier {
     try {
       // Kütüphane Bluetooth durumunu öğrenmeden autoConnect isteği göndermez.
       if (FlutterBluePlus.adapterStateNow != BluetoothAdapterState.on) {
-        addLog('Bluetooth bekleniyor...');
+        addLog(tr('Bluetooth bekleniyor...'));
         await FlutterBluePlus.adapterState
             .where((s) => s == BluetoothAdapterState.on)
             .first;
         if (stale()) return;
       }
-      addLog('Sensör bekleniyor...');
+      addLog(tr('Sensör bekleniyor...'));
       await device.connect(autoConnect: true, mtu: null);
     } catch (e) {
       if (stale()) return;
-      addLog('HATA: $e');
+      addLog(trf('HATA: {0}', [e]));
       _retryLater();
     }
   }
@@ -198,23 +199,23 @@ class SensorService extends ChangeNotifier {
     try {
       final mac = _parseMac(_settings.mac);
       addLog(mac == null
-          ? 'MAC yok: sıfırlarla denenecek'
-          : 'MAC kullanılıyor: ${_settings.mac}');
+          ? tr('MAC yok: sıfırlarla denenecek')
+          : trf('MAC kullanılıyor: {0}', [_settings.mac]));
       final key = SibionicsProtocol.deriveSessionKey();
       if (key == null) {
-        addLog('HATA: oturum anahtarı üretilemedi');
+        addLog(tr('HATA: oturum anahtarı üretilemedi'));
         link = LinkState.disconnected;
         notifyListeners();
         return;
       }
 
-      addLog('Bağlandı, servisler aranıyor');
+      addLog(tr('Bağlandı, servisler aranıyor'));
       final services = await device.discoverServices();
       if (stale()) return;
       BluetoothCharacteristic? notify;
       BluetoothCharacteristic? write;
       for (final s in services) {
-        addLog('servis ${s.uuid}');
+        addLog(trf('servis {0}', [s.uuid]));
         if (s.uuid == Guid('180f')) {
           for (final c in s.characteristics) {
             if (c.uuid == Guid('2a19')) _batteryChar = c;
@@ -222,13 +223,13 @@ class SensorService extends ChangeNotifier {
         }
         if (s.uuid != Guid('ff30')) continue;
         for (final c in s.characteristics) {
-          addLog('  karakteristik ${c.uuid}');
+          addLog(trf('  karakteristik {0}', [c.uuid]));
           if (c.uuid == Guid('ff31')) notify = c;
           if (c.uuid == Guid('ff32')) write = c;
         }
       }
       if (notify == null || write == null) {
-        addLog('HATA: FF30/FF31/FF32 bulunamadı (bu Sibionics sensörü olmayabilir)');
+        addLog(tr('HATA: FF30/FF31/FF32 bulunamadı (bu Sibionics sensörü olmayabilir)'));
         await disconnectByUser();
         return;
       }
@@ -239,11 +240,11 @@ class SensorService extends ChangeNotifier {
       _dataSub = notify.onValueReceived.listen(_onData);
       device.cancelWhenDisconnected(_dataSub!);
       link = LinkState.connected;
-      addLog('Bildirimler açık, kimlik doğrulama gönderiliyor');
+      addLog(tr('Bildirimler açık, kimlik doğrulama gönderiliyor'));
       await _send(SibionicsProtocol.buildAuthPacket(mac, key), 'auth');
     } catch (e) {
       if (stale()) return; // koptuysa iOS zaten yeniden bağlanacak
-      addLog('HATA: $e');
+      addLog(trf('HATA: {0}', [e]));
       _retryLater();
     }
   }
@@ -275,10 +276,10 @@ class SensorService extends ChangeNotifier {
         battery = v.first;
         await _settings.prefs
             .setInt('battery_${ReadingStore.keyFor(sensorId)}', v.first);
-        addLog('Pil: %${v.first}');
+        addLog(trf('Pil: %{0}', [v.first]));
       }
     } catch (e) {
-      addLog('Pil okunamadı: $e');
+      addLog(trf('Pil okunamadı: {0}', [e]));
     }
   }
 
@@ -309,7 +310,7 @@ class SensorService extends ChangeNotifier {
       final noResp = c.properties.writeWithoutResponse && !c.properties.write;
       await c.write(data, withoutResponse: noResp);
     } catch (e) {
-      addLog('YAZMA HATASI: $e');
+      addLog(trf('YAZMA HATASI: {0}', [e]));
     }
   }
 
@@ -333,14 +334,14 @@ class SensorService extends ChangeNotifier {
     if (r.entries == null) addLog('<- ${SibionicsProtocol.hex(bytes)}');
 
     if (r.authRequired) {
-      addLog('Sensör kimlik doğrulama istiyor');
+      addLog(tr('Sensör kimlik doğrulama istiyor'));
     } else if (r.checksumError) {
-      addLog('Checksum hatası');
+      addLog(tr('Checksum hatası'));
     } else if (r.handshake != null) {
-      addLog('Yanıt: ${r.handshake}');
+      addLog(trf('Yanıt: {0}', [r.handshake]));
       switch (r.handshake!) {
         case ResponseType.authAccepted:
-          addLog('*** KİMLİK DOĞRULAMA KABUL EDİLDİ ***');
+          addLog(tr('*** KİMLİK DOĞRULAMA KABUL EDİLDİ ***'));
           _startLoading(20);
           // Önce el sıkışma bitsin, sonra pil okunsun; saatte bir yenilensin.
           _batteryTimer?.cancel();
@@ -358,13 +359,13 @@ class SensorService extends ChangeNotifier {
           _send(SibionicsProtocol.buildDataRequestPacket(_lastIndex), 'data-request');
           break;
         case ResponseType.streamingReady:
-          addLog('Akış hazır');
+          addLog(tr('Akış hazır'));
           break;
       }
     } else if (r.entries != null) {
       _onEntries(r.entries!);
     } else if (r.unknown != null) {
-      addLog('Bilinmeyen paket (çözülmüş): ${SibionicsProtocol.hex(r.unknown!)}');
+      addLog(trf('Bilinmeyen paket (çözülmüş): {0}', [SibionicsProtocol.hex(r.unknown!)]));
     }
   }
 
@@ -390,7 +391,7 @@ class SensorService extends ChangeNotifier {
       _startLoading(8);
     }
 
-    addLog('Paket: #${list.first.index}-#${list.last.index} (${list.length} kayıt)');
+    addLog(trf('Paket: #{0}-#{1} ({2} kayıt)', [list.first.index, list.last.index, list.length]));
     // Algoritma seçiliyse önce hesapla, sonra yükle.
     Algorithm.instance.update().then((_) async {
       _queueUpload(list);
@@ -403,7 +404,7 @@ class SensorService extends ChangeNotifier {
       try {
         await Alerts.instance.onReading(r);
       } catch (e) {
-        addLog('Bildirim hatası: $e');
+        addLog(trf('Bildirim hatası: {0}', [e]));
       }
     });
   }
@@ -461,7 +462,7 @@ class SensorService extends ChangeNotifier {
         );
         if (err != null) {
           nsLastError = '$err';
-          addLog('Nightscout HATASI: $err');
+          addLog(trf('Nightscout HATASI: {0}', [err]));
           break;
         }
         nsLastError = '';
@@ -470,11 +471,11 @@ class SensorService extends ChangeNotifier {
           _pendingUpload.remove(e.index);
         }
         await _settings.prefs.setInt(key, batch.last.index);
-        addLog('Nightscout: ${batch.length} kayıt yüklendi');
+        addLog(trf('Nightscout: {0} kayıt yüklendi', [batch.length]));
       }
     } catch (e) {
       nsLastError = '$e';
-      addLog('Nightscout HATASI: $e');
+      addLog(trf('Nightscout HATASI: {0}', [e]));
     } finally {
       _uploading = false;
     }

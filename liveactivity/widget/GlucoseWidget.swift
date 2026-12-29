@@ -71,7 +71,7 @@ struct LockScreenView: View {
         }
         Text("\(state.unit) • \(state.time, style: .time)").font(.caption2)
         // Kendiliğinden ilerler; veri eskirse buradan anlaşılır.
-        Text("\(state.time, style: .relative) önce").font(.caption2).opacity(0.7)
+        Text("\(state.time, style: .relative) \(agoWord)").font(.caption2).opacity(0.7)
       }
       .frame(width: 140, alignment: .leading)
       Sparkline(state: state).frame(height: 66)
@@ -100,4 +100,13 @@ struct GlucoseLiveActivity: Widget {
       }
     }
   }
+}
+
+private var agoWord: String {
+    switch String((Locale.preferredLanguages.first ?? "en").prefix(2)) {
+    case "tr": return "önce"
+    case "de": return "alt"
+    case "es": return "atrás"
+    default: return "ago"
+    }
 }

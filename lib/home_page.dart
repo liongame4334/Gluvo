@@ -11,6 +11,7 @@ import 'insulin.dart';
 import 'metrics.dart';
 import 'sensor_service.dart';
 import 'smoothing.dart';
+import 'l10n.dart';
 import 'store.dart';
 
 class HomePage extends StatefulWidget {
@@ -23,7 +24,7 @@ class _HomePageState extends State<HomePage> {
   static const ranges = {'1H': 1, '3H': 3, '6H': 6, '12H': 12, '24H': 24, '3D': 72};
   // Resmi süre 14 gün; JugglucoNG EU sensörde beklenen süreyi ~23,8 gün alıyor.
   static const sensorDays = 24;
-  static const periods = {1: 'Bugün', 7: '7 gün', 14: '14 gün', 30: '30 gün'};
+  static Map<int, String> get periods => {1: tr('Bugün'), 7: tr('7 gün'), 14: tr('14 gün'), 30: tr('30 gün')};
 
   Timer? _tick;
   int hours = 3;
@@ -106,7 +107,7 @@ class _HomePageState extends State<HomePage> {
           ]),
         ),
         Text(
-          '${s.unit} • ${Algorithm.instance.active ? 'Sibionics orijinal' : 'ham'}${calibrated ? ' + kal.' : ''} • ${age == null ? 'veri yok' : age < 1 ? 'şimdi' : '$age dk önce'}',
+          '${s.unit} • ${Algorithm.instance.active ? tr('Sibionics orijinal') : tr('ham')}${calibrated ? ' + ${tr('kal.')}' : ''} • ${age == null ? tr('veri yok') : age < 1 ? tr('şimdi') : '$age ${tr('dk önce')}'}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 11, color: age != null && age >= 10 ? colorLow : null),
@@ -166,7 +167,7 @@ class _HomePageState extends State<HomePage> {
                         style: TextStyle(color: noiseColor, fontSize: 15)),
                   ]),
                   const SizedBox(height: 4),
-                  Text(name.isEmpty ? 'Sensör yok' : name,
+                  Text(name.isEmpty ? tr('Sensör yok') : name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 16)),
@@ -294,7 +295,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ])),
-      _statBox(_stat('Ortalama', avg), flex: 4),
+      _statBox(_stat(tr('Ortalama'), avg), flex: 4),
       _statBox(_stat('A1C (GMI)', gmi), flex: 4),
     ]);
   }
@@ -309,16 +310,16 @@ class _HomePageState extends State<HomePage> {
     final result = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Not • ${hm(r.time)}'),
+        title: Text('${tr('Not')} • ${hm(r.time)}'),
         content: TextFormField(
           initialValue: text,
           autofocus: true,
           onChanged: (v) => text = v,
-          decoration: const InputDecoration(hintText: 'Yemek, insülin, spor...'),
+          decoration: InputDecoration(hintText: tr('Yemek, insülin, spor...')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(c, text), child: const Text('Kaydet')),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Vazgeç'))),
+          FilledButton(onPressed: () => Navigator.pop(c, text), child: Text(tr('Kaydet'))),
         ],
       ),
     );
@@ -356,7 +357,7 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(width: 8),
               IconButton.filledTonal(
                 visualDensity: VisualDensity.compact,
-                tooltip: 'Ekle',
+                tooltip: tr('Ekle'),
                 icon: const Icon(Icons.add, size: 18),
                 onPressed: () => showEntrySheet(context,
                     at: recent[i].time, onNote: () => _editNote(recent[i])),
@@ -422,12 +423,12 @@ class _HomePageState extends State<HomePage> {
             ])),
             if (Algorithm.instance.active && Algorithm.instance.busy)
               _pad(Text(
-                  'Algoritma hesaplanıyor: ${Algorithm.instance.done} / ${Algorithm.instance.total}')),
+                  '${tr('Algoritma hesaplanıyor')}: ${Algorithm.instance.done} / ${Algorithm.instance.total}')),
             if (service.loadingHistory)
               _pad(Column(children: [
                 const SizedBox(height: 8),
                 const LinearProgressIndicator(),
-                Text('Geçmiş veriler alınıyor: ${service.sessionReceived}'),
+                Text('${tr('Geçmiş veriler alınıyor')}: ${service.sessionReceived}'),
               ])),
             const SizedBox(height: 16),
             SizedBox(
@@ -449,7 +450,7 @@ class _HomePageState extends State<HomePage> {
                 onPressed: () => setState(() => viewEnd = null),
                 icon: const Icon(Icons.fast_forward),
                 label: Text(
-                    '${dataEnd.day}.${dataEnd.month}.${dataEnd.year} ${hm(dataEnd)} • Şimdiye dön'),
+                    '${dataEnd.day}.${dataEnd.month}.${dataEnd.year} ${hm(dataEnd)} • ${tr('Şimdiye dön')}'),
               ),
             const SizedBox(height: 10),
             _pad(_rangeBar()),
@@ -463,7 +464,7 @@ class _HomePageState extends State<HomePage> {
             bottom: 16,
             child: FloatingActionButton(
               heroTag: 'entry',
-              tooltip: 'İnsülin veya kalibrasyon ekle',
+              tooltip: tr('İnsülin veya kalibrasyon ekle'),
               onPressed: () => showEntrySheet(context),
               child: const Icon(Icons.add),
             ),

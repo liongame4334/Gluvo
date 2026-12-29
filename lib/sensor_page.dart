@@ -8,6 +8,7 @@ import 'algorithm.dart';
 import 'chart.dart';
 import 'scan_page.dart';
 import 'sensor_service.dart';
+import 'l10n.dart';
 import 'store.dart';
 
 class SensorPage extends StatefulWidget {
@@ -42,7 +43,7 @@ class _SensorPageState extends State<SensorPage> {
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Vazgeç'))),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
         ],
       ),
@@ -52,18 +53,18 @@ class _SensorPageState extends State<SensorPage> {
 
   Future<void> _disconnect() async {
     final ok = await _confirm(
-        'Emin misiniz?',
-        '${service.sensorName} bağlantısı kesilecek. Yeniden bağlanana kadar yeni şeker verisi gelmeyecek.',
-        'Evet, kes');
+        tr('Emin misiniz?'),
+        trf('{0} bağlantısı kesilecek. Yeniden bağlanana kadar yeni şeker verisi gelmeyecek.', [service.sensorName]),
+        tr('Evet, kes'));
     if (ok) await service.disconnectByUser();
   }
 
   Future<void> _pickSensor() async {
     if (service.wantConnected) {
       final ok = await _confirm(
-          'Sensör değiştirilsin mi?',
-          'Başka bir sensör seçerseniz ${service.sensorName} bağlantısı kesilecek.',
-          'Devam');
+          tr('Sensör değiştirilsin mi?'),
+          trf('Başka bir sensör seçerseniz {0} bağlantısı kesilecek.', [service.sensorName]),
+          tr('Devam'));
       if (!ok || !mounted) return;
     }
     final result = await Navigator.push<ScanResult>(
@@ -76,13 +77,13 @@ class _SensorPageState extends State<SensorPage> {
   }
 
   String _date(DateTime t) {
-    const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    final days = [tr('Pzt'), tr('Sal'), tr('Çar'), tr('Per'), tr('Cum'), tr('Cmt'), tr('Paz')];
     String two(int v) => v.toString().padLeft(2, '0');
     return '${days[t.weekday - 1]} ${two(t.day)}.${two(t.month)}.${t.year} '
         '${two(t.hour)}:${two(t.minute)}';
   }
 
-  String _span(Duration d) => '${d.inDays} gün ${d.inHours % 24} saat';
+  String _span(Duration d) => trf('{0} gün {1} saat', [d.inDays, d.inHours % 24]);
 
   Widget _row(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -100,10 +101,10 @@ class _SensorPageState extends State<SensorPage> {
     final ageText = age == null
         ? ''
         : age.inSeconds < 60
-            ? '${age.inSeconds < 0 ? 0 : age.inSeconds} sn'
+            ? trf('{0} sn', [age.inSeconds < 0 ? 0 : age.inSeconds])
             : age.inMinutes < 60
-                ? '${age.inMinutes} dk'
-                : '${age.inHours} sa';
+                ? trf('{0} dk', [age.inMinutes])
+                : trf('{0} sa', [age.inHours]);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -117,7 +118,7 @@ class _SensorPageState extends State<SensorPage> {
                   style: const TextStyle(fontSize: 18)),
             ),
             IconButton.filledTonal(
-              tooltip: service.wantConnected ? 'Bağlantıyı kes' : 'Yeniden bağlan',
+              tooltip: service.wantConnected ? tr('Bağlantıyı kes') : tr('Yeniden bağlan'),
               onPressed: service.wantConnected ? _disconnect : service.reconnect,
               icon: Icon(service.wantConnected ? Icons.pause : Icons.play_arrow),
             ),
@@ -157,29 +158,29 @@ class _SensorPageState extends State<SensorPage> {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(children: [
-          _row('Adres (MAC)',
+          _row(tr('Adres (MAC)'),
               AppSettings.instance.mac.isEmpty ? 'girilmedi' : AppSettings.instance.mac),
-          _row('Başlangıç', start == null ? '-' : _date(start)),
-          _row('Resmi bitiş',
+          _row(tr('Başlangıç'), start == null ? '-' : _date(start)),
+          _row(tr('Resmi bitiş'),
               start == null ? '-' : _date(start.add(ReadingStore.officialLife))),
-          _row('Beklenen bitiş', expected == null ? '-' : '${_date(expected)}\n(tahmini)'),
-          _row('Pil', service.battery == null ? '-' : '%${service.battery}'),
+          _row(tr('Beklenen bitiş'), expected == null ? '-' : trf('{0}\n(tahmini)', [_date(expected)])),
+          _row(tr('Pil'), service.battery == null ? '-' : '%${service.battery}'),
           _row(
-              'Kalan süre',
+              tr('Kalan süre'),
               expected == null
                   ? '-'
                   : expected.isAfter(now)
                       ? _span(expected.difference(now))
-                      : 'tahmini süre doldu'),
-          _row('Sensör yaşı', start == null ? '-' : _span(now.difference(start))),
-          _row('Model', 'Sibionics EU'),
+                      : tr('tahmini süre doldu')),
+          _row(tr('Sensör yaşı'), start == null ? '-' : _span(now.difference(start))),
+          _row(tr('Model'), 'Sibionics EU'),
           _row(
-              'Ham / Emp. / T',
+              tr('Ham / Emp. / T'),
               e == null
                   ? '-'
                   : '${e.rawMmol.toStringAsFixed(1)} mmol • ${e.rawImpedance} • '
                       '${e.temperatureC.toStringAsFixed(1)} °C'),
-          _row('Kayıtlı veri', '${store.count(service.sensorId)}'),
+          _row(tr('Kayıtlı veri'), '${store.count(service.sensorId)}'),
         ]),
       ),
     );
@@ -204,11 +205,11 @@ class _SensorPageState extends State<SensorPage> {
           const SizedBox(height: 10),
           Text(
               service.loadingHistory
-                  ? 'Geçmiş veriler alınıyor'
-                  : 'Sensöre bağlanılıyor...',
+                  ? tr('Geçmiş veriler alınıyor')
+                  : tr('Sensöre bağlanılıyor...'),
               style: const TextStyle(fontSize: 16)),
           if (service.loadingHistory)
-            Text('Bu bağlantıda alınan: ${service.sessionReceived} kayıt'),
+            Text(trf('Bu bağlantıda alınan: {0} kayıt', [service.sessionReceived])),
           if (progress != null)
             Text('%${(progress * 100).floor()}  (${latest!.index} / ~$total)'),
         ]),
@@ -224,10 +225,10 @@ class _SensorPageState extends State<SensorPage> {
       builder: (context, _) {
         final busy = service.link == LinkState.connecting || service.loadingHistory;
         final status = switch (service.link) {
-          LinkState.connected => 'Bağlı',
-          LinkState.connecting => 'Bağlanıyor...',
+          LinkState.connected => tr('Bağlı'),
+          LinkState.connecting => tr('Bağlanıyor...'),
           LinkState.disconnected =>
-            service.wantConnected ? 'Yeniden bağlanılacak' : 'Bağlı değil',
+            service.wantConnected ? tr('Yeniden bağlanılacak') : tr('Bağlı değil'),
         };
         return ListView(padding: const EdgeInsets.all(12), children: [
           Text('Sensör', style: Theme.of(context).textTheme.headlineMedium),
@@ -242,9 +243,9 @@ class _SensorPageState extends State<SensorPage> {
               AppSettings.instance.setMac(v);
               setState(() {});
             },
-            decoration: const InputDecoration(
-              labelText: 'MAC (isteğe bağlı) AA:BB:CC:DD:EE:FF',
-              helperText: 'Bağlanmadan önce girin',
+            decoration: InputDecoration(
+              labelText: tr('MAC (isteğe bağlı) AA:BB:CC:DD:EE:FF'),
+              helperText: tr('Bağlanmadan önce girin'),
               border: OutlineInputBorder(),
             ),
           ),
@@ -252,19 +253,19 @@ class _SensorPageState extends State<SensorPage> {
           FilledButton.tonalIcon(
             onPressed: _pickSensor,
             icon: const Icon(Icons.add),
-            label: Text(service.hasSensor ? 'Başka sensör ekle' : 'Sensör ekle'),
+            label: Text(service.hasSensor ? tr('Başka sensör ekle') : tr('Sensör ekle')),
           ),
           const SizedBox(height: 12),
           Card(
             child: ExpansionTile(
               leading: const Icon(Icons.history),
-              title: const Text('Bağlantı günlüğü'),
+              title: Text(tr('Bağlantı günlüğü')),
               children: [
                 TextButton.icon(
                   onPressed: () => Clipboard.setData(ClipboardData(
                       text: service.log.reversed.take(300).toList().reversed.join('\n'))),
                   icon: const Icon(Icons.copy),
-                  label: const Text('Log kopyala'),
+                  label: Text(tr('Log kopyala')),
                 ),
                 SizedBox(
                   height: 300,

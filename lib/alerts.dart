@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'dart:async';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -73,9 +74,9 @@ class Alerts {
 
   /// Seçilen sesi bildirim olarak çalar.
   Future<void> preview(String tone) =>
-      show(_idLow, 'Alarm sesi', AlarmSounds.names[tone] ?? '', tone: tone);
+      show(_idLow, tr('Alarm sesi'), AlarmSounds.names[tone] ?? '', tone: tone);
 
-  Future<void> test() => _showReading('Juggluco4iOS', 'Deneme bildirimi');
+  Future<void> test() => _showReading('Juggluco4iOS', tr('Deneme bildirimi'));
 
   /// Kalibrasyon/algoritma uygulanmış güncel değer geldiğinde çağrılır.
   Future<void> onReading(Reading r) async {
@@ -93,7 +94,7 @@ class Alerts {
       if (due(_lastLow, _s.repeatMinutes)) {
         _lastLow = now;
         alarmed = true;
-        await show(_idLow, 'DÜŞÜK ŞEKER: $value', 'Parmaktan ölçüp kontrol edin.',
+        await show(_idLow, trf('DÜŞÜK ŞEKER: {0}', [value]), tr('Parmaktan ölçüp kontrol edin.'),
             tone: _s.tone('low'));
       }
     } else {
@@ -103,7 +104,7 @@ class Alerts {
       if (due(_lastHigh, _s.repeatMinutes)) {
         _lastHigh = now;
         alarmed = true;
-        await show(_idHigh, 'YÜKSEK ŞEKER: $value', 'Parmaktan ölçüp kontrol edin.',
+        await show(_idHigh, trf('YÜKSEK ŞEKER: {0}', [value]), tr('Parmaktan ölçüp kontrol edin.'),
             tone: _s.tone('high'));
       }
     } else {
@@ -112,7 +113,7 @@ class Alerts {
 
     if (_s.notifyEveryReading && !alarmed && due(_lastNotify, _s.notifyMinutes)) {
       _lastNotify = now;
-      await _showReading(value, 'Son ölçüm ${_hm(r.time)}', sound: _s.notifySound);
+      await _showReading(value, trf('Son ölçüm {0}', [_hm(r.time)]), sound: _s.notifySound);
     }
 
     await _scheduleSignalLoss(r);
@@ -126,8 +127,8 @@ class Alerts {
     if (!at.isAfter(DateTime.now())) return;
     await _plugin.zonedSchedule(
       _idSignal,
-      'VERİ GELMİYOR',
-      '${_s.signalMinutes} dakikadır sensörden değer alınamadı.',
+      tr('VERİ GELMİYOR'),
+      trf('{0} dakikadır sensörden değer alınamadı.', [_s.signalMinutes]),
       tz.TZDateTime.from(at, tz.UTC),
       _details(true, _s.tone('signal')),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,

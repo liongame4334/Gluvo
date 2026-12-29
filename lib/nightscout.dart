@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -37,7 +38,7 @@ class NightscoutUploader {
     while (url.endsWith('/')) {
       url = url.substring(0, url.length - 1);
     }
-    if (url.isEmpty) return 'Nightscout adresi boş';
+    if (url.isEmpty) return tr('Nightscout adresi boş');
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
     try {
@@ -47,10 +48,10 @@ class NightscoutUploader {
       final resp = await req.close();
       await resp.drain<void>();
       if (resp.statusCode == 200) return null;
-      if (resp.statusCode == 401) return 'API sırrı kabul edilmedi';
+      if (resp.statusCode == 401) return tr('API sırrı kabul edilmedi');
       return 'HTTP ${resp.statusCode}';
     } catch (e) {
-      return 'Bağlantı hatası: $e';
+      return trf('Bağlantı hatası: {0}', [e]);
     } finally {
       client.close();
     }
@@ -68,7 +69,7 @@ class NightscoutUploader {
     while (url.endsWith('/')) {
       url = url.substring(0, url.length - 1);
     }
-    if (url.isEmpty) return 'Nightscout adresi boş';
+    if (url.isEmpty) return tr('Nightscout adresi boş');
 
     final body = jsonEncode(valid
         .map((e) => {
@@ -97,7 +98,7 @@ class NightscoutUploader {
       final snippet = text.length > 120 ? text.substring(0, 120) : text;
       return 'HTTP ${resp.statusCode}: $snippet';
     } catch (e) {
-      return 'Bağlantı hatası: $e';
+      return trf('Bağlantı hatası: {0}', [e]);
     } finally {
       client.close();
     }

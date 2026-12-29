@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'calibration.dart';
 import 'insulin.dart';
+import 'l10n.dart';
 import 'store.dart';
 
 const colorLow = Color(0xFFE06C6C);
@@ -229,7 +230,7 @@ class _ChartPainter extends CustomPainter {
     canvas.restore();
 
     if (readings.isEmpty) {
-      _text(canvas, 'Bu aralıkta veri yok', Offset(width / 2, height / 2),
+      _text(canvas, tr('Bu aralıkta veri yok'), Offset(width / 2, height / 2),
           center: true, size: 14);
     }
   }

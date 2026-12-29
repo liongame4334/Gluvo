@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,7 +9,7 @@ import 'store.dart';
 
 /// Girilen bir insülin dozu. Uygulama doz hesabı yapmaz, sadece kaydeder.
 class Dose {
-  static const kinds = ['Öğün (hızlı)', 'Düzeltme (hızlı)', 'Uzun etkili (bazal)'];
+  static get kinds => [tr('Öğün (hızlı)'), tr('Düzeltme (hızlı)'), tr('Uzun etkili (bazal)')];
 
   final int timeMs;
   final double units;
@@ -145,7 +146,7 @@ class Insulin extends ChangeNotifier {
     await _request('POST', '/api/v1/treatments.json', {
       'eventType': long ? 'Note' : (d.kind == 0 ? 'Meal Bolus' : 'Correction Bolus'),
       if (!long) 'insulin': d.units,
-      if (long) 'notes': 'Uzun etkili insülin: ${d.label}',
+      if (long) 'notes': trf('Uzun etkili insülin: {0}', [d.label]),
       'created_at': d.createdAt,
       'enteredBy': 'Juggluco4iOS',
     });
