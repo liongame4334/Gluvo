@@ -48,7 +48,13 @@ jobs:
             sed -i '' "s/^# *platform :ios, .*/platform :ios, '15.5'/" ios/Podfile
             grep -n "platform :ios" ios/Podfile
           fi
-      - run: flutter build ios --release --no-codesign
+        
+      - name: iOS derle
+        run: |
+          flutter build ios --release --no-codesign -v > build.log 2>&1 || {
+            grep -n -B2 -A5 -E "error:|Error:|Error \(" build.log | head -150
+            exit 1
+          }
 
       - name: IPA paketle
         run: |
