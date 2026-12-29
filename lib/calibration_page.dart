@@ -78,8 +78,8 @@ class CalibrationPage extends StatelessWidget {
     final ok = await _confirm(
         context,
         tr('Kaydedilsin mi?'),
-        trf('Sensör (kalibrasyonsuz): {0}\n', [settings.format(sensor)])
-            trf('Parmak: {0} {1}', [settings.formatMgdl(mgdl), settings.unit])
+        trf('Sensör (kalibrasyonsuz): {0}\n', [settings.format(sensor)]) +
+            trf('Parmak: {0} {1}', [settings.formatMgdl(mgdl), settings.unit]) +
             '${warnings.isEmpty ? '' : '\n\n${warnings.join('\n')}'}');
     if (!ok) return;
     await Calibrations.instance.add(
