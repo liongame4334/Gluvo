@@ -6,6 +6,7 @@ import 'home_page.dart';
 import 'insulin.dart';
 import 'l10n.dart';
 import 'live_activity.dart';
+import 'onboarding.dart';
 import 'sensor_page.dart';
 import 'sensor_service.dart';
 import 'settings_page.dart';
@@ -20,6 +21,12 @@ Future<void> main() async {
     await Alerts.instance.init();
   } catch (e) {
     debugPrint('Bildirim başlatılamadı: $e');
+  }
+  // Güncelleme yapan eski kullanıcıya sihirbaz gösterilmez.
+  final s = AppSettings.instance;
+  if (!s.prefs.containsKey('onboarding_done') &&
+      (s.mac.isNotEmpty || s.nsUrl.isNotEmpty || ReadingStore.instance.keys.isNotEmpty)) {
+    s.setBool('onboarding_done', true);
   }
   Algorithm.instance.update(); // arka planda hesaplar
   SensorService.instance.init();
@@ -47,7 +54,9 @@ class JugglucoApp extends StatelessWidget {
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         themeMode: AppSettings.instance.themeMode,
-        home: const HomeShell(),
+        home: AppSettings.instance.prefs.getBool('onboarding_done') == true
+            ? const HomeShell()
+            : const OnboardingPage(),
       ),
     );
   }

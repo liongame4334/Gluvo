@@ -4,12 +4,13 @@ import 'algorithm.dart';
 import 'alerts.dart';
 import 'l10n.dart';
 import 'live_activity.dart';
+import 'onboarding.dart';
 import 'sensor_service.dart';
 import 'smoothing.dart';
 import 'sounds.dart';
 import 'store.dart';
 
-const appVersion = '0.15.0';
+const appVersion = '0.16.0';
 
 /// Ayarlar ana menüsü: her konu kendi sayfasında.
 class SettingsPage extends StatelessWidget {
@@ -61,6 +62,8 @@ class SettingsPage extends StatelessWidget {
           item(Icons.lock, tr('Kilit ekranı ve grafik'),
               settings.liveActivity ? tr('Gösterge açık') : tr('Gösterge kapalı'),
               const LockScreenPage()),
+          item(Icons.auto_fix_high, tr('Kurulum sihirbazı'),
+              tr('Adım adım yeniden ayarla'), const OnboardingPage()),
           const SizedBox(height: 24),
           Center(child: Text('Gluvo  •  ${tr('sürüm')} $appVersion')),
         ]);

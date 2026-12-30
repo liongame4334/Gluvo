@@ -7,6 +7,17 @@ String tr(String s) {
 }
 
 const _t = <String, List<String>>{
+  'Gluvo\'ya hoş geldin': ['Welcome to Gluvo', 'Willkommen bei Gluvo', 'Te damos la bienvenida a Gluvo'],
+  'Birkaç adımda uygulamayı hazırlayalım. Her şeyi sonradan Ayarlar\'dan değiştirebilirsin.': ['Let us set up the app in a few steps. You can change everything later in Settings.', 'Richten wir die App in wenigen Schritten ein. Alles lässt sich später in den Einstellungen ändern.', 'Preparemos la app en unos pasos. Puedes cambiarlo todo después en Ajustes.'],
+  'Birim ve hedef aralığı': ['Unit and target range', 'Einheit und Zielbereich', 'Unidad y rango objetivo'],
+  'Kullanmıyorsan bu adımı boş bırakıp geçebilirsin.': ['If you do not use it, leave this empty and continue.', 'Wenn du es nicht nutzt, leer lassen und weiter.', 'Si no lo usas, déjalo vacío y continúa.'],
+  'Sensörü bağla': ['Connect the sensor', 'Sensor verbinden', 'Conecta el sensor'],
+  'Bluetooth\'u aç ve telefonu sensöre yaklaştır. İstersen bunu daha sonra Sensör sekmesinden de yapabilirsin.': ['Turn on Bluetooth and hold the phone near the sensor. You can also do this later in the Sensor tab.', 'Bluetooth einschalten und das Telefon nahe an den Sensor halten. Geht auch später im Tab Sensor.', 'Activa Bluetooth y acerca el teléfono al sensor. También puedes hacerlo luego en la pestaña Sensor.'],
+  'Geri': ['Back', 'Zurück', 'Atrás'],
+  'Bitir': ['Finish', 'Fertig', 'Finalizar'],
+  'İleri': ['Next', 'Weiter', 'Siguiente'],
+  'Kurulum sihirbazı': ['Setup wizard', 'Einrichtungsassistent', 'Asistente de configuración'],
+  'Adım adım yeniden ayarla': ['Set up again step by step', 'Schritt für Schritt neu einrichten', 'Configurar de nuevo paso a paso'],
   'kal.': ['cal.', 'kal.', 'cal.'],
   'Ayarlar': ['Settings', 'Einstellungen', 'Ajustes'],
   'İstatistikler': ['Statistics', 'Statistik', 'Estadísticas'],
