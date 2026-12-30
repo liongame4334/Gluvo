@@ -75,7 +75,7 @@ The recommended installation method for testers is **Sideloadly**. Download the 
 
 ## Requirements
 
-- A compatible iPhone and supported iOS version (the minimum version will be documented after device testing)
+- A compatible iPhone and supported iOS version (iOS 15.6 or higher is required.)
 - A compatible Sibionics GS1 sensor for sensor functionality
 - Bluetooth enabled and the required iOS permissions granted
 - A computer running Windows or macOS for Sideloadly installation
