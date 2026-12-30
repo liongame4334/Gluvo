@@ -45,13 +45,17 @@ The project is built with Flutter and includes native iOS integration for Live A
 
 ## Screenshots
 
-<!-- Add real screenshots from the app in the assets/ folder and update these paths. -->
+### Home
+![Gluvo Home](assets/screenshot-home.png)
 
-Add real screenshots to the `assets/` folder and embed them here when available. Suggested captures:
+### History
+![Gluvo History](assets/screenshot-history.png)
 
-- `assets/screenshot-home.png` — live glucose value and trend
-- `assets/screenshot-stats.png` — glucose statistics and history
-- `assets/screenshot-sensor.png` — sensor connection/status screen
+### Connection
+![Gluvo Connection](assets/screenshot-connection.png)
+
+### Settings
+![Gluvo Settings](assets/screenshot-settings.png)
 
 ## Installation (IPA)
 
