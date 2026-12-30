@@ -196,7 +196,7 @@ const _t = <String, List<String>>{
   'API sırrı kabul edilmedi': ['API secret rejected', 'API-Secret abgelehnt', 'Clave API rechazada'],
   'Bağlantı hatası: {0}': ['Connection error: {0}', 'Verbindungsfehler: {0}', 'Error de conexión: {0}'],
   'Sensör QR kodunu okut': ['Scan the sensor QR code', 'Sensor-QR-Code scannen', 'Escanea el QR del sensor'],
-  'BLUETOOTH İZNİ YOK. Ayarlar → Gizlilik ve Güvenlik → Bluetooth → Juggluco4iOS\'u aç.': ['NO BLUETOOTH PERMISSION. Enable Juggluco4iOS in Settings → Privacy & Security → Bluetooth.', 'KEINE BLUETOOTH-BERECHTIGUNG. Einstellungen → Datenschutz & Sicherheit → Bluetooth → Juggluco4iOS aktivieren.', 'SIN PERMISO DE BLUETOOTH. Actívalo en Ajustes → Privacidad y seguridad → Bluetooth → Juggluco4iOS.'],
+  'BLUETOOTH İZNİ YOK. Ayarlar → Gizlilik ve Güvenlik → Bluetooth → Gluvo\'yu aç.': ['NO BLUETOOTH PERMISSION. Enable Gluvo in Settings → Privacy & Security → Bluetooth.', 'KEINE BLUETOOTH-BERECHTIGUNG. Einstellungen → Datenschutz & Sicherheit → Bluetooth → Gluvo aktivieren.', 'SIN PERMISO DE BLUETOOTH. Actívalo en Ajustes → Privacidad y seguridad → Bluetooth → Gluvo.'],
   'Bluetooth kapalı. Denetim Merkezi\'nden aç.': ['Bluetooth is off. Turn it on in Control Center.', 'Bluetooth ist aus. Im Kontrollzentrum einschalten.', 'Bluetooth apagado. Actívalo en el Centro de control.'],
   'Metin tanınmadı': ['Text not recognized', 'Text nicht erkannt', 'Texto no reconocido'],
   'Seri no kabul edildi: {0}': ['Serial accepted: {0}', 'Seriennr. akzeptiert: {0}', 'Nº de serie aceptado: {0}'],

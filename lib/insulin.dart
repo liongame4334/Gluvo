@@ -148,18 +148,21 @@ class Insulin extends ChangeNotifier {
       if (!long) 'insulin': d.units,
       if (long) 'notes': trf('Uzun etkili insülin: {0}', [d.label]),
       'created_at': d.createdAt,
-      'enteredBy': 'Juggluco4iOS',
+      'enteredBy': 'Gluvo',
     });
   }
 
   Future<void> _delete(Dose d) async {
-    final query = 'find%5Bcreated_at%5D=${Uri.encodeQueryComponent(d.createdAt)}'
-        '&find%5BenteredBy%5D=Juggluco4iOS';
-    final found = jsonDecode(await _request('GET', '/api/v1/treatments.json?$query'));
-    for (final t in found as List) {
-      final id = (t as Map)['_id'];
-      if (id != null && t['created_at'] == d.createdAt) {
-        await _request('DELETE', '/api/v1/treatments/$id');
+    // Eski adla gönderilmiş kayıtlar da silinebilsin.
+    for (final by in ['Gluvo', 'Juggluco4iOS']) {
+      final query = 'find%5Bcreated_at%5D=${Uri.encodeQueryComponent(d.createdAt)}'
+          '&find%5BenteredBy%5D=$by';
+      final found = jsonDecode(await _request('GET', '/api/v1/treatments.json?$query'));
+      for (final t in found as List) {
+        final id = (t as Map)['_id'];
+        if (id != null && t['created_at'] == d.createdAt) {
+          await _request('DELETE', '/api/v1/treatments/$id');
+        }
       }
     }
   }

@@ -76,7 +76,7 @@ class Alerts {
   Future<void> preview(String tone) =>
       show(_idLow, tr('Alarm sesi'), AlarmSounds.names[tone] ?? '', tone: tone);
 
-  Future<void> test() => _showReading('Juggluco4iOS', tr('Deneme bildirimi'));
+  Future<void> test() => _showReading('Gluvo', tr('Deneme bildirimi'));
 
   /// Kalibrasyon/algoritma uygulanmış güncel değer geldiğinde çağrılır.
   Future<void> onReading(Reading r) async {

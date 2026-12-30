@@ -43,7 +43,7 @@ class JugglucoApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: AppSettings.instance,
       builder: (_, __) => MaterialApp(
-        title: 'Juggluco4iOS',
+        title: 'Gluvo',
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         themeMode: AppSettings.instance.themeMode,

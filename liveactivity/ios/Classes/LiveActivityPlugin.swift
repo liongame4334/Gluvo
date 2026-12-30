@@ -61,7 +61,7 @@ enum GlucoseActivity {
       return "Gösterge kapanmış. Yeniden başlaması için uygulamayı bir kez açın."
     }
     guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-      return "iPhone Ayarlar > Juggluco4iOS > Canlı Etkinlikler kapalı."
+      return "iPhone Ayarlar > Gluvo > Canlı Etkinlikler kapalı."
     }
     await end()
     do {

@@ -62,7 +62,7 @@ class SettingsPage extends StatelessWidget {
               settings.liveActivity ? tr('Gösterge açık') : tr('Gösterge kapalı'),
               const LockScreenPage()),
           const SizedBox(height: 24),
-          Center(child: Text('Juggluco4iOS  •  ${tr('sürüm')} $appVersion')),
+          Center(child: Text('Gluvo  •  ${tr('sürüm')} $appVersion')),
         ]);
       },
     );

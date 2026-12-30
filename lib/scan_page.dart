@@ -38,7 +38,7 @@ class _ScanPageState extends State<ScanPage> {
         if (!scanning) scan();
       } else if (st == BluetoothAdapterState.unauthorized) {
         setState(() => status =
-            tr('BLUETOOTH İZNİ YOK. Ayarlar → Gizlilik ve Güvenlik → Bluetooth → Juggluco4iOS\'u aç.'));
+            tr('BLUETOOTH İZNİ YOK. Ayarlar → Gizlilik ve Güvenlik → Bluetooth → Gluvo\'yu aç.'));
       } else if (st == BluetoothAdapterState.off) {
         setState(() => status = tr('Bluetooth kapalı. Denetim Merkezi\'nden aç.'));
       }
@@ -100,7 +100,7 @@ class _ScanPageState extends State<ScanPage> {
       if (!mounted) return;
       if (st == BluetoothAdapterState.unauthorized) {
         setState(() => status =
-            tr('BLUETOOTH İZNİ YOK. Ayarlar → Gizlilik ve Güvenlik → Bluetooth → Juggluco4iOS\'u aç.'));
+            tr('BLUETOOTH İZNİ YOK. Ayarlar → Gizlilik ve Güvenlik → Bluetooth → Gluvo\'yu aç.'));
         return;
       }
       if (st != BluetoothAdapterState.on) {
