@@ -20,6 +20,13 @@ jobs:
           cp -r tmp_app/ios ios
           rm -rf tmp_app
 
+      - name: Uygulama simgesi
+        run: |
+          SET=ios/Runner/Assets.xcassets/AppIcon.appiconset
+          rm -f $SET/*.png
+          cp assets/icon/AppIcon.png $SET/AppIcon.png
+          echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $SET/Contents.json
+
       - name: iOS minimum surum 15.5
         run: |
           sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g" ios/Runner.xcodeproj/project.pbxproj
@@ -32,8 +39,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Sensor QR kodunu okumak icin kamera gerekli" $PLIST
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" $PLIST
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes: string bluetooth-central" $PLIST
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Juggluco4iOS" $PLIST || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Juggluco4iOS" $PLIST
-          /usr/libexec/PlistBuddy -c "Set :CFBundleName Juggluco4iOS" $PLIST
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Gluvo" $PLIST || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Gluvo" $PLIST
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName Gluvo" $PLIST
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" $PLIST
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" $PLIST
                
@@ -60,9 +67,9 @@ jobs:
         run: |
           mkdir Payload
           cp -r build/ios/iphoneos/Runner.app Payload/
-          zip -r Juggluco4iOS.ipa Payload
+          zip -r Gluvo.ipa Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Juggluco4iOS_ipa
-          path: Juggluco4iOS.ipa
+          name: Gluvo_ipa
+          path: Gluvo.ipa
