@@ -9,6 +9,16 @@ public class LiveActivityPlugin: NSObject, FlutterPlugin {
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    if call.method == "setIcon" {
+      let name = call.arguments as? String
+      let app = UIApplication.shared
+      if app.supportsAlternateIcons && app.alternateIconName != name {
+        app.setAlternateIconName(name) { error in result(error?.localizedDescription) }
+      } else {
+        result(nil)
+      }
+      return
+    }
     guard #available(iOS 16.1, *) else {
       result("Kilit ekranı göstergesi için iOS 16.1 veya üstü gerekli.")
       return
