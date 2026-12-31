@@ -9,6 +9,7 @@ import 'chart.dart';
 import 'entry_sheet.dart';
 import 'insulin.dart';
 import 'metrics.dart';
+import 'midnight.dart';
 import 'sensor_service.dart';
 import 'smoothing.dart';
 import 'l10n.dart';
@@ -178,6 +179,41 @@ class _HomePageState extends State<HomePage> {
           ),
         ]),
       ),
+    );
+  }
+
+  Widget _midnightCard(Reading? latest, Reading? raw, Trend trend) {
+    final s = AppSettings.instance;
+    final service = SensorService.instance;
+    final now = DateTime.now();
+    final list = ReadingStore.instance.between(DateTime(now.year, now.month, now.day), now);
+    final age = latest == null ? null : now.difference(latest.time).inMinutes;
+    final calibrated = Calibrations.instance
+        .of(ReadingStore.keyFor(service.sensorId))
+        .isNotEmpty;
+    var avg = '-', tir = '-', day = '-';
+    var progress = 0.0;
+    if (list.isNotEmpty) {
+      avg = s.formatMgdl(list.fold<double>(0, (a, r) => a + r.mgdl) / list.length);
+      final n = list.where((r) => r.mgdl >= s.targetLow && r.mgdl <= s.targetHigh).length;
+      tir = '${(n * 100 / list.length).round()}%';
+    }
+    if (raw != null) {
+      final used = now.difference(raw.time.subtract(Duration(minutes: raw.index)));
+      day = '${used.inDays + 1} / $sensorDays';
+      progress = (used.inMinutes / (sensorDays * 1440)).clamp(0.0, 1.0).toDouble();
+    }
+    return MidnightCard(
+      value: latest == null ? '---' : s.format(latest),
+      unit: s.unit,
+      source:
+          '${Algorithm.instance.active ? tr('Sibionics orijinal') : tr('ham')}${calibrated ? ' + ${tr('kal.')}' : ''} • ${age == null ? tr('veri yok') : age < 1 ? tr('şimdi') : '$age ${tr('dk önce')}'}',
+      angle: age == null || age >= 10 ? null : trend.angle,
+      avg: avg,
+      tir: tir,
+      day: day,
+      progress: progress,
+      sensor: service.sensorName.isEmpty ? tr('Sensör yok') : service.sensorName,
     );
   }
 
@@ -416,6 +452,11 @@ class _HomePageState extends State<HomePage> {
             .toList();
         return Stack(children: [
           ListView(padding: const EdgeInsets.only(top: 12, bottom: 90), children: [
+            if (settings.midnight) ...[
+              midnightHeader(service.link == LinkState.connected,
+                  () => showEntrySheet(context)),
+              _pad(_midnightCard(latest, rawLatest, trend)),
+            ] else
             _pad(Row(children: [
               Expanded(flex: 7, child: _valueCard(latest, trend)),
               const SizedBox(width: 6),
@@ -459,6 +500,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 12),
             _pad(_recent(recent)),
           ]),
+          if (!settings.midnight)
           Positioned(
             right: 16,
             bottom: 16,

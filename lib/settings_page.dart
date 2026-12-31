@@ -275,6 +275,11 @@ class AppearancePage extends StatelessWidget {
     return _Sub(
         tr('Görünüm'),
         (context) => [
+              SwitchListTile(
+                title: const Text('Gece Mavisi'),
+                value: s.midnight,
+                onChanged: (v) => s.setBool('midnight', v),
+              ),
               ListTile(title: Text(tr('Tema'))),
               SegmentedButton<ThemeMode>(
                 segments: [

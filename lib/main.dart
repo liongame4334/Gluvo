@@ -6,6 +6,7 @@ import 'home_page.dart';
 import 'insulin.dart';
 import 'l10n.dart';
 import 'live_activity.dart';
+import 'midnight.dart';
 import 'onboarding.dart';
 import 'sensor_page.dart';
 import 'sensor_service.dart';
@@ -36,7 +37,9 @@ Future<void> main() async {
 class JugglucoApp extends StatelessWidget {
   const JugglucoApp({super.key});
 
-  ThemeData _theme(Brightness b) => ThemeData(
+  ThemeData _theme(Brightness b) => AppSettings.instance.midnight
+      ? midnightTheme()
+      : ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor:
             b == Brightness.dark ? const Color(0xFF101114) : null,

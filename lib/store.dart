@@ -64,6 +64,8 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get midnight => prefs.getBool('midnight') ?? false;
+
   static const colors = [
     Colors.teal, Colors.blue, Colors.indigo, Colors.purple,
     Colors.pink, Colors.orange, Colors.green,
