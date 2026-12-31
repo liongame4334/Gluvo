@@ -24,4 +24,4 @@ dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/icon/AppIcon.png
+    - assets/icon/
