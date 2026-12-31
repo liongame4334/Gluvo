@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Ortak animasyonlar. "Hareketi Azalt" açıksa süre sıfırlanır.
@@ -141,4 +143,62 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) =>
       FadeTransition(opacity: Tween(begin: .35, end: 1.0).animate(_c), child: widget.child);
+}
+
+/// Alt sekme simgesi: seçilince sekmeye özgü kısa bir hareket yapar.
+/// 0: istatistik zıplar, 1: grafik kayar, 2: sensör büyür, 3: çark döner.
+class TabIcon extends StatefulWidget {
+  final int index;
+  final bool selected;
+  final Widget child;
+  const TabIcon(this.index, {super.key, required this.selected, required this.child});
+  @override
+  State<TabIcon> createState() => _TabIconState();
+}
+
+class _TabIconState extends State<TabIcon> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this);
+  bool _started = false;
+
+  void _play() {
+    _c.duration = motion(context, 500);
+    _c.forward(from: 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started && widget.selected) _play();
+    _started = true;
+  }
+
+  @override
+  void didUpdateWidget(TabIcon old) {
+    super.didUpdateWidget(old);
+    if (widget.selected && !old.selected) _play();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final t = _c.value;
+          final wave = math.sin(t * math.pi); // 0 → 1 → 0
+          return switch (widget.index) {
+            0 => Transform.translate(offset: Offset(0, -6 * wave), child: child),
+            1 => Transform.translate(
+                offset: Offset(5 * math.sin(t * 2 * math.pi), 0), child: child),
+            2 => Transform.scale(scale: 1 + .3 * wave, child: child),
+            _ => Transform.rotate(
+                angle: Curves.easeInOut.transform(t) * math.pi, child: child),
+          };
+        },
+      );
 }

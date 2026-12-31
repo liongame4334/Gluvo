@@ -135,8 +135,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   selectedIndex: tab,
                   onDestinationSelected: select,
                   destinations: [
-                    for (final (icon, label) in tabs)
-                      NavigationDestination(icon: Icon(icon), label: label),
+                    for (final (i, (icon, label)) in tabs.indexed)
+                      NavigationDestination(
+                          icon: TabIcon(i, selected: i == tab, child: Icon(icon)),
+                          label: label),
                   ],
                 ),
         );
