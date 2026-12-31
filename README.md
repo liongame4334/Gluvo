@@ -154,9 +154,6 @@ code derived from the original project.
 This project is distributed under the
 GNU General Public License v3.0 (GPL-3.0).
 
-Original project:
-https://github.com/pannal/JugglucoNG
-
 Gluvo name, logo and original visual assets
 belong to their respective copyright holders.
 
