@@ -88,8 +88,8 @@ Gluvo is a Flutter project. The following steps are for contributors who want to
 2. Clone this repository:
 
    ```bash
-   git clone https://github.com/liongame4334/Juggluco-for-ios.git
-   cd Juggluco-for-ios
+   git clone https://github.com/liongame4334/Gluvo.git
+   cd Gluvo
    ```
 
 3. Fetch the Flutter dependencies:
