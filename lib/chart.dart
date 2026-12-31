@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'calibration.dart';
 import 'insulin.dart';
 import 'l10n.dart';
+import 'midnight.dart';
 import 'store.dart';
 
 const colorLow = Color(0xFFE06C6C);
@@ -115,6 +116,11 @@ class _ChartPainter extends CustomPainter {
   });
 
   Color _color(double v) {
+    if (settings.midnight) {
+      if (v < settings.targetLow) return midnightLow;
+      if (v > settings.targetHigh) return midnightHigh;
+      return midnightInRange;
+    }
     if (v < settings.targetLow) return colorLow;
     if (v > settings.targetHigh) return colorHigh;
     return scheme.brightness == Brightness.dark ? colorInRange : scheme.primary;
@@ -137,7 +143,9 @@ class _ChartPainter extends CustomPainter {
     final height = size.height - bottom;
     var top = 230.0;
     for (final r in readings) {
-      if (r.mgdl + 20 > top) top = r.mgdl + 20;
+      // Gece Mavisi'nde son değerin etiketi için üstte daha fazla boşluk.
+      final room = settings.midnight ? 45 : 20;
+      if (r.mgdl + room > top) top = r.mgdl + room;
     }
     for (final p in fingersticks) {
       if (p.timeMs >= start.millisecondsSinceEpoch && p.y + 30 > top) top = p.y + 30;
@@ -190,6 +198,7 @@ class _ChartPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(0, 0, size.width, height));
+    if (settings.midnight) _midnightBackdrop(canvas, x, y, width, height);
     final line = Paint()
       ..strokeWidth = hours > 13 ? 2.5 : 4
       ..strokeCap = StrokeCap.round;
@@ -210,6 +219,8 @@ class _ChartPainter extends CustomPainter {
 
     _prediction(canvas, x, y, span);
     _entries(canvas, x, y, height, span);
+
+    if (settings.midnight) _latestMarker(canvas, x, y, width, height);
 
     for (final r in readings) {
       if (r.timeMs != selectedMs) continue;
@@ -233,6 +244,68 @@ class _ChartPainter extends CustomPainter {
       _text(canvas, tr('Bu aralıkta veri yok'), Offset(width / 2, height / 2),
           center: true, size: 14);
     }
+  }
+
+  /// Gece Mavisi: kesikli hedef çizgileri ve eğrinin altında renk geçişi.
+  void _midnightBackdrop(Canvas canvas, double Function(int) x, double Function(double) y,
+      double width, double height) {
+    final dash = Paint()
+      ..color = midnightGood.withAlpha(150)
+      ..strokeWidth = 1.5;
+    for (final limit in [settings.targetLow, settings.targetHigh]) {
+      for (var px = 0.0; px < width; px += 12) {
+        canvas.drawLine(Offset(px, y(limit)), Offset(px + 7, y(limit)), dash);
+      }
+    }
+
+    if (height <= 0) return;
+    final split = (y(settings.targetHigh) / height).clamp(0.0, 1.0).toDouble();
+    final fill = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          midnightHigh.withAlpha(80),
+          midnightHigh.withAlpha(25),
+          midnightInRange.withAlpha(25),
+          midnightInRange.withAlpha(0),
+        ],
+        stops: [0, split, split, 1],
+      ).createShader(Rect.fromLTRB(0, 0, width, height));
+
+    var first = 0;
+    for (var i = 1; i <= readings.length; i++) {
+      // 5 dakikadan uzun boşlukta alan bölünür.
+      if (i < readings.length && readings[i].timeMs - readings[i - 1].timeMs <= 5 * 60000) {
+        continue;
+      }
+      if (i - first > 1) {
+        final path = Path()..moveTo(x(readings[first].timeMs), height);
+        for (var j = first; j < i; j++) {
+          path.lineTo(x(readings[j].timeMs), y(readings[j].mgdl));
+        }
+        path
+          ..lineTo(x(readings[i - 1].timeMs), height)
+          ..close();
+        canvas.drawPath(path, fill);
+      }
+      first = i;
+    }
+  }
+
+  /// Gece Mavisi: son ölçümde dikey çizgi, nokta ve değer.
+  void _latestMarker(Canvas canvas, double Function(int) x, double Function(double) y,
+      double width, double height) {
+    if (readings.isEmpty || selectedMs != null) return;
+    final last = readings.last;
+    final at = Offset(x(last.timeMs), y(last.mgdl));
+    canvas.drawLine(Offset(at.dx, at.dy), Offset(at.dx, height),
+        Paint()..color = midnightBlue..strokeWidth = 1.5);
+    canvas.drawCircle(at, 10, Paint()..color = midnightBlue.withAlpha(70));
+    canvas.drawCircle(at, 6, Paint()..color = midnightBlue);
+    final lx = at.dx.clamp(22.0, math.max(22.0, width - 22.0)).toDouble();
+    _text(canvas, settings.format(last), Offset(lx, at.dy - 22),
+        center: true, color: Colors.white, size: 16);
   }
 
   /// Parmak ölçümleri kırmızı nokta, insülin dozları alttaki iğne işareti.

@@ -6,6 +6,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import 'algorithm.dart';
 import 'chart.dart';
+import 'midnight.dart';
 import 'scan_page.dart';
 import 'sensor_service.dart';
 import 'l10n.dart';
@@ -186,6 +187,96 @@ class _SensorPageState extends State<SensorPage> {
     );
   }
 
+  Widget _midnightRow(String label, String value) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(color: midnightMuted)),
+            const SizedBox(width: 12),
+            Expanded(child: Text(value, textAlign: TextAlign.right)),
+          ]),
+        ),
+        const Divider(height: 1),
+      ]);
+
+  Widget _midnightGroup(IconData icon, String title, List<Widget> rows) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(icon, size: 20, color: midnightMuted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        color: midnightMuted, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            ...rows,
+          ]),
+        ),
+      );
+
+  /// Gece Mavisi: ömür/pil ve teknik ayrıntılar ayrı kartlarda.
+  List<Widget> _midnightInfo() {
+    final store = ReadingStore.instance;
+    final start = store.sensorStart(service.sensorId);
+    final e = service.lastEntry;
+    final now = DateTime.now();
+    final expected = start?.add(ReadingStore.expectedLife);
+    final battery = service.battery;
+    final mac = AppSettings.instance.mac;
+    return [
+      _midnightGroup(Icons.battery_5_bar, tr('ÖMÜR VE PİL'), [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(children: [
+            Text(tr('Pil'), style: const TextStyle(color: midnightMuted)),
+            const SizedBox(width: 24),
+            Expanded(
+              child: LinearProgressIndicator(
+                value: (battery ?? 0) / 100,
+                minHeight: 10,
+                color: midnightBlue,
+                backgroundColor: midnightLine,
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(battery == null ? '-' : '%$battery',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ]),
+        ),
+        const Divider(height: 1),
+        _midnightRow(
+            tr('Kalan süre'),
+            expected == null
+                ? '-'
+                : expected.isAfter(now)
+                    ? _span(expected.difference(now))
+                    : tr('tahmini süre doldu')),
+        _midnightRow(tr('Sensör yaşı'), start == null ? '-' : _span(now.difference(start))),
+        _midnightRow(tr('Başlangıç'), start == null ? '-' : _date(start)),
+        _midnightRow(tr('Resmi bitiş'),
+            start == null ? '-' : _date(start.add(ReadingStore.officialLife))),
+        _midnightRow(tr('Beklenen bitiş'),
+            expected == null ? '-' : trf('{0}\n(tahmini)', [_date(expected)])),
+      ]),
+      _midnightGroup(Icons.memory, tr('TEKNİK AYRINTILAR'), [
+        _midnightRow(tr('Adres (MAC)'), mac.isEmpty ? '-' : mac),
+        _midnightRow(tr('Model'), 'Sibionics EU'),
+        _midnightRow(
+            tr('Ham / Emp. / T'),
+            e == null
+                ? '-'
+                : '${e.rawMmol.toStringAsFixed(1)} mmol • ${e.rawImpedance} • '
+                    '${e.temperatureC.toStringAsFixed(1)} °C'),
+        _midnightRow(tr('Kayıtlı veri'), '${store.count(service.sensorId)}'),
+      ]),
+    ];
+  }
+
   Widget _loadingCard() {
     final latest = service.hasSensor
         ? ReadingStore.instance.latest(service.sensorId)
@@ -231,11 +322,22 @@ class _SensorPageState extends State<SensorPage> {
             service.wantConnected ? tr('Yeniden bağlanılacak') : tr('Bağlı değil'),
         };
         return ListView(padding: const EdgeInsets.all(12), children: [
-          Text('Sensör', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 8),
+          if (AppSettings.instance.midnight)
+            MidnightHeader(
+                connected: service.link == LinkState.connected,
+                subtitle: tr('Sensör bilgileri'),
+                addTooltip: tr('Sensör ekle'),
+                onAdd: _pickSensor)
+          else ...[
+            Text(tr('Sensör'), style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 8),
+          ],
           if (busy) _loadingCard(),
           if (service.hasSensor) _headerCard(status),
-          if (service.hasSensor) _infoCard(),
+          if (service.hasSensor && AppSettings.instance.midnight)
+            ..._midnightInfo()
+          else if (service.hasSensor)
+            _infoCard(),
           const SizedBox(height: 8),
           TextField(
             controller: macCtl,

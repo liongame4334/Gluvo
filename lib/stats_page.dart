@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'algorithm.dart';
 import 'calibration.dart';
 import 'chart.dart';
+import 'entry_sheet.dart';
 import 'insulin.dart';
+import 'midnight.dart';
 import 'sensor_service.dart';
 import 'l10n.dart';
 import 'store.dart';
@@ -182,12 +184,13 @@ class _StatsPageState extends State<StatsPage> {
     final s = AppSettings.instance;
     final low = s.formatMgdl(s.targetLow.toDouble());
     final high = s.formatMgdl(s.targetHigh.toDouble());
+    final m = s.midnight;
     final rows = [
-      (4, trf('Çok yüksek (>{0})', [s.formatMgdl(250)]), _veryHighColor),
-      (3, trf('Yüksek (>{0})', [high]), colorHigh),
-      (2, trf('Hedefte ({0}-{1})', [low, high]), colorGood),
-      (1, trf('Düşük (<{0})', [low]), colorLow),
-      (0, trf('Çok düşük (<{0})', [s.formatMgdl(54)]), _veryLowColor),
+      (4, trf('Çok yüksek (>{0})', [s.formatMgdl(250)]), m ? midnightVeryHigh : _veryHighColor),
+      (3, trf('Yüksek (>{0})', [high]), m ? midnightHigh : colorHigh),
+      (2, trf('Hedefte ({0}-{1})', [low, high]), m ? midnightGood : colorGood),
+      (1, trf('Düşük (<{0})', [low]), m ? midnightLow : colorLow),
+      (0, trf('Çok düşük (<{0})', [s.formatMgdl(54)]), m ? midnightVeryLow : _veryLowColor),
     ];
     return Column(children: [
       for (final (i, label, color) in rows)
@@ -237,6 +240,75 @@ class _StatsPageState extends State<StatsPage> {
     ]);
   }
 
+  /// Gece Mavisi: hücreli özet tablosu.
+  Widget _midnightSummary(_Stats st) {
+    final s = AppSettings.instance;
+    final cv = st.mean > 0 ? st.sd * 100 / st.mean : 0.0;
+    Widget cell(String title, String value, {String unit = '', Color? color}) => Container(
+          color: color?.withAlpha(30),
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: midnightMuted)),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(TextSpan(children: [
+                TextSpan(
+                    text: value,
+                    style: TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.w700, color: color)),
+                if (unit.isNotEmpty)
+                  TextSpan(
+                      text: ' $unit',
+                      style: const TextStyle(fontSize: 11, color: midnightMuted)),
+              ])),
+            ),
+          ]),
+        );
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Expanded(
+              child: Text(tr('Özet'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+            Text(periods[period]!, style: const TextStyle(color: midnightMuted)),
+          ]),
+        ),
+        const Divider(height: 1),
+        Table(
+          border: TableBorder.symmetric(inside: const BorderSide(color: midnightLine)),
+          children: [
+            TableRow(children: [
+              cell(tr('Ortalama'), s.formatMgdl(st.mean), unit: s.unit),
+              cell('A1C (GMI)',
+                  '${(3.31 + 0.02392 * st.mean).toStringAsFixed(1).replaceAll('.', ',')}%'),
+              cell(tr('Sapma (SD)'), s.formatMgdl(st.sd)),
+            ]),
+            TableRow(children: [
+              cell(tr('Değişkenlik'), '${cv.round()}%',
+                  color: cv <= 36 ? midnightGood : midnightHigh),
+              cell(tr('En düşük'), s.formatMgdl(st.min), unit: s.unit),
+              cell(tr('En yüksek'), s.formatMgdl(st.max), unit: s.unit),
+            ]),
+            TableRow(children: [
+              cell(tr('Düşük atağı'), '${st.lowEpisodes}'),
+              cell(tr('Veri'), '${(st.coverage * 100).round()}%'),
+              const SizedBox.shrink(),
+            ]),
+          ],
+        ),
+      ]),
+    );
+  }
+
   Widget _days(_Stats st) {
     final s = AppSettings.instance;
     return Column(children: [
@@ -265,15 +337,26 @@ class _StatsPageState extends State<StatsPage> {
     if (!widget.active) return const SizedBox.shrink();
     final st = _stats();
     final scheme = Theme.of(context).colorScheme;
+    final midnight = AppSettings.instance.midnight;
     return ListView(padding: const EdgeInsets.all(12), children: [
-      Wrap(spacing: 6, children: [
-        for (final e in periods.entries)
-          ChoiceChip(
-            label: Text(e.value),
-            selected: period == e.key,
-            onSelected: (_) => setState(() => period = e.key),
-          ),
-      ]),
+      if (midnight) ...[
+        MidnightHeader(
+            connected: SensorService.instance.link == LinkState.connected,
+            subtitle: '${tr('İstatistikler')} • Sibionics',
+            onAdd: () => showEntrySheet(context)),
+        MidnightSegments([
+          for (final e in periods.entries)
+            (Text(e.value), period == e.key, () => setState(() => period = e.key)),
+        ]),
+      ] else
+        Wrap(spacing: 6, children: [
+          for (final e in periods.entries)
+            ChoiceChip(
+              label: Text(e.value),
+              selected: period == e.key,
+              onSelected: (_) => setState(() => period = e.key),
+            ),
+        ]),
       const SizedBox(height: 10),
       if (st.count == 0)
         Padding(
@@ -282,7 +365,7 @@ class _StatsPageState extends State<StatsPage> {
         )
       else ...[
         _card(tr('Aralıkta kalma (TIR)'), _ranges(st)),
-        _card(tr('Özet'), _summary(st)),
+        if (midnight) _midnightSummary(st) else _card(tr('Özet'), _summary(st)),
         _card(
           tr('Günün saatlerine göre'),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

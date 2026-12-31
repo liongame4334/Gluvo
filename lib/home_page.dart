@@ -207,13 +207,56 @@ class _HomePageState extends State<HomePage> {
       value: latest == null ? '---' : s.format(latest),
       unit: s.unit,
       source:
-          '${Algorithm.instance.active ? tr('Sibionics orijinal') : tr('ham')}${calibrated ? ' + ${tr('kal.')}' : ''} • ${age == null ? tr('veri yok') : age < 1 ? tr('şimdi') : '$age ${tr('dk önce')}'}',
+          '${Algorithm.instance.active ? tr('Sibionics orijinal') : tr('ham')}${calibrated ? ' + ${tr('kal.')}' : ''}',
+      age: age == null ? tr('veri yok') : age < 1 ? tr('şimdi') : '$age ${tr('dk önce')}',
+      trend: (trend.velocity ?? 0) >= 1
+          ? tr('Yükseliyor')
+          : (trend.velocity ?? 0) <= -1
+              ? tr('Düşüyor')
+              : tr('Sabit'),
+      status: latest == null || age == null || age >= 10
+          ? '-'
+          : latest.mgdl > s.targetHigh
+              ? tr('Şimdi yüksek')
+              : latest.mgdl < s.targetLow
+                  ? tr('Şimdi düşük')
+                  : tr('Şimdi hedefte'),
       angle: age == null || age >= 10 ? null : trend.angle,
       avg: avg,
       tir: tir,
       day: day,
       progress: progress,
       sensor: service.sensorName.isEmpty ? tr('Sensör yok') : service.sensorName,
+    );
+  }
+
+  Widget _midnightRangeBar() => MidnightSegments([
+        (const Icon(Icons.calendar_month), false, _pickDate),
+        for (final e in ranges.entries)
+          (Text(e.key), hours == e.value, () => setState(() => hours = e.value)),
+      ]);
+
+  Widget _pills(Reading? latest, Trend trend) {
+    final s = AppSettings.instance;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final insulin = Insulin.instance.doses
+        .where((d) => !d.deleted && !d.time.isBefore(today))
+        .fold<double>(0, (a, d) => a + d.units);
+    final v = trend.velocity;
+    final fresh = latest != null && now.difference(latest.time).inMinutes < 10;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        MidnightPill(tr('Şeker'), latest != null && fresh ? '${s.format(latest)} ${s.unit}' : '-'),
+        MidnightPill(tr('Bugünkü insülin'),
+            '${insulin.toStringAsFixed(insulin == insulin.roundToDouble() ? 0 : 1)} U'),
+        MidnightPill(
+            tr('Eğilim'),
+            v == null || !fresh
+                ? '-'
+                : '${v >= 0 ? '+' : '-'}${s.formatMgdl(v.abs())} ${s.unit}/${tr('dk')}'),
+      ]),
     );
   }
 
@@ -453,8 +496,11 @@ class _HomePageState extends State<HomePage> {
         return Stack(children: [
           ListView(padding: const EdgeInsets.only(top: 12, bottom: 90), children: [
             if (settings.midnight) ...[
-              midnightHeader(service.link == LinkState.connected,
-                  () => showEntrySheet(context)),
+              _pad(MidnightHeader(
+                  connected: service.link == LinkState.connected,
+                  subtitle:
+                      '${service.link == LinkState.connected ? tr('Bağlı') : tr('Bağlı değil')} • Sibionics',
+                  onAdd: () => showEntrySheet(context))),
               _pad(_midnightCard(latest, rawLatest, trend)),
             ] else
             _pad(Row(children: [
@@ -494,7 +540,11 @@ class _HomePageState extends State<HomePage> {
                     '${dataEnd.day}.${dataEnd.month}.${dataEnd.year} ${hm(dataEnd)} • ${tr('Şimdiye dön')}'),
               ),
             const SizedBox(height: 10),
-            _pad(_rangeBar()),
+            _pad(settings.midnight ? _midnightRangeBar() : _rangeBar()),
+            if (settings.midnight) ...[
+              const SizedBox(height: 10),
+              _pad(_pills(latest, trend)),
+            ],
             const SizedBox(height: 14),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: _stats()),
             const SizedBox(height: 12),

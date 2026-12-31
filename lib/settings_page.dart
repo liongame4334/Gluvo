@@ -4,13 +4,15 @@ import 'algorithm.dart';
 import 'alerts.dart';
 import 'l10n.dart';
 import 'live_activity.dart';
+import 'midnight.dart';
 import 'onboarding.dart';
 import 'sensor_service.dart';
 import 'smoothing.dart';
 import 'sounds.dart';
 import 'store.dart';
+import 'theme_picker.dart';
 
-const appVersion = '0.16.0';
+const appVersion = '0.17.0';
 
 /// Ayarlar ana menüsü: her konu kendi sayfasında.
 class SettingsPage extends StatelessWidget {
@@ -20,25 +22,28 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = AppSettings.instance;
     return ListenableBuilder(
-      listenable: settings,
+      listenable: Listenable.merge([settings, SensorService.instance]),
       builder: (context, _) {
-        Widget item(IconData icon, String title, String subtitle, Widget page) => Card(
-              child: ListTile(
-                leading: Icon(icon),
-                title: Text(title),
-                subtitle: Text(subtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => page)),
-              ),
-            );
-        return ListView(padding: const EdgeInsets.all(12), children: [
-          Text(tr('Ayarlar'), style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 8),
+        final midnight = settings.midnight;
+        Widget item(IconData icon, String title, String subtitle, Widget page) {
+          final tile = ListTile(
+            leading: Icon(icon, color: midnight ? midnightBlue : null),
+            title: Text(title),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+          );
+          return midnight ? tile : Card(child: tile);
+        }
+
+        final general = [
           item(Icons.language, 'Dil / Language', languages[settings.lang]!,
               const LanguagePage()),
           item(Icons.palette, tr('Görünüm'), tr('Tema, renk, birim'),
               const AppearancePage()),
+        ];
+        final data = [
           item(
               Icons.straighten,
               tr('Alt ve üst sınır'),
@@ -52,6 +57,8 @@ class SettingsPage extends StatelessWidget {
               tr('Yumuşatma ve gürültü'),
               [tr('Kapalı'), tr('Gürültü filtresi'), tr('Ortalama')][settings.smoothMode],
               const SmoothingPage()),
+        ];
+        final other = [
           item(Icons.cloud_upload, 'Nightscout',
               settings.nsEnabled ? tr('Etkin') : tr('Kapalı'), const NightscoutPage()),
           item(Icons.alarm, tr('Alarmlar'), tr('Düşük, yüksek, veri kesilmesi'),
@@ -64,8 +71,65 @@ class SettingsPage extends StatelessWidget {
               const LockScreenPage()),
           item(Icons.auto_fix_high, tr('Kurulum sihirbazı'),
               tr('Adım adım yeniden ayarla'), const OnboardingPage()),
-          const SizedBox(height: 24),
-          Center(child: Text('Gluvo  •  ${tr('sürüm')} $appVersion')),
+        ];
+        final version = 'Gluvo  •  ${tr('sürüm')} $appVersion';
+
+        if (!midnight) {
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            Text(tr('Ayarlar'), style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 8),
+            ...general,
+            ...data,
+            ...other,
+            const SizedBox(height: 24),
+            Center(child: Text(version)),
+          ]);
+        }
+
+        Widget group(List<Widget> tiles) => Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, indent: 56),
+                  tiles[i],
+                ],
+              ]),
+            );
+        final service = SensorService.instance;
+        final latest =
+            service.hasSensor ? ReadingStore.instance.latest(service.sensorId) : null;
+        // Sensör dakikada bir kayıt üretir: sıra no = geçen dakika.
+        final day = latest == null
+            ? null
+            : (DateTime.now().difference(latest.time).inMinutes + latest.index) ~/ 1440 + 1;
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          Row(children: [
+            Expanded(
+              child: Text(tr('Ayarlar'),
+                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+            ),
+            Image.asset('assets/icon/AppIcon.png', width: 44, height: 44),
+          ]),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+                '${settings.useOriginal ? tr('Sibionics orijinal') : tr('Ham veri')} • ${service.link == LinkState.connected ? tr('Bağlı') : tr('Bağlı değil')}',
+                style: const TextStyle(color: midnightMuted)),
+          ),
+          MidnightSection(tr('GENEL')),
+          group(general),
+          MidnightSection(tr('SENSÖR VE VERİ')),
+          group(data),
+          MidnightSection(tr('BAĞLANTI VE UYARILAR')),
+          group(other),
+          const SizedBox(height: 16),
+          Text(
+              day == null
+                  ? version
+                  : '$version  •  ${trf('Sensör günü {0}', [day])}  •  ${service.sensorName}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: midnightMuted, fontSize: 12)),
         ]);
       },
     );
@@ -275,34 +339,8 @@ class AppearancePage extends StatelessWidget {
     return _Sub(
         tr('Görünüm'),
         (context) => [
-              SwitchListTile(
-                title: const Text('Gece Mavisi'),
-                value: s.midnight,
-                onChanged: (v) => s.setBool('midnight', v),
-              ),
               ListTile(title: Text(tr('Tema'))),
-              SegmentedButton<ThemeMode>(
-                segments: [
-                  ButtonSegment(value: ThemeMode.dark, label: Text(tr('Koyu'))),
-                  ButtonSegment(value: ThemeMode.light, label: Text(tr('Açık'))),
-                  ButtonSegment(value: ThemeMode.system, label: Text(tr('Sistem'))),
-                ],
-                selected: {s.themeMode},
-                onSelectionChanged: (v) => s.setTheme(v.first),
-              ),
-              ListTile(title: Text(tr('Uygulama rengi'))),
-              Wrap(spacing: 12, runSpacing: 12, children: [
-                for (var i = 0; i < AppSettings.colors.length; i++)
-                  InkWell(
-                    onTap: () => s.setColor(i),
-                    child: CircleAvatar(
-                      backgroundColor: AppSettings.colors[i],
-                      child: s.colorIndex == i
-                          ? const Icon(Icons.check, color: Colors.white)
-                          : null,
-                    ),
-                  ),
-              ]),
+              const ThemePicker(),
               ListTile(title: Text(tr('Birim'))),
               SegmentedButton<bool>(
                 segments: [

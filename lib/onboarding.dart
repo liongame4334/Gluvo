@@ -8,6 +8,7 @@ import 'scan_page.dart';
 import 'sensor_service.dart';
 import 'settings_page.dart' show languages;
 import 'store.dart';
+import 'theme_picker.dart';
 
 /// İlk açılışta gösterilen kurulum sihirbazı. Her seçim anında kaydedilir.
 class OnboardingPage extends StatefulWidget {
@@ -17,7 +18,7 @@ class OnboardingPage extends StatefulWidget {
 }
 
 class _OnboardingPageState extends State<OnboardingPage> {
-  static const last = 4;
+  static const last = 5;
   final s = AppSettings.instance;
   final service = SensorService.instance;
   late final urlCtl = TextEditingController(text: s.nsUrl);
@@ -108,6 +109,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ];
       case 1:
         return [
+          _head(Icons.palette, tr('Tema seç'),
+              tr('Seçtiğin görünüm hemen uygulanır. Sonradan Ayarlar → Görünüm\'den değiştirebilirsin.')),
+          const ThemePicker(),
+        ];
+      case 2:
+        return [
           _head(Icons.straighten, tr('Birim ve hedef aralığı'),
               tr('TIR, grafikteki yeşil bant ve renkler bu aralığa göre değişir.')),
           SegmentedButton<bool>(
@@ -131,7 +138,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ),
           ]),
         ];
-      case 2:
+      case 3:
         return [
           _head(Icons.alarm, tr('Alarmlar'),
               tr('Bu alarmlara tek başına güvenmeyin. iPhone sessizde veya Odak/Uyku modundaysa ses çıkmayabilir. Uygulama kapatılırsa düşük/yüksek alarmı gelmez.')),
@@ -154,7 +161,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
             onChanged: (v) => _alarm('signal_alarm', v),
           ),
         ];
-      case 3:
+      case 4:
         return [
           _head(Icons.cloud_upload, 'Nightscout',
               tr('Kullanmıyorsan bu adımı boş bırakıp geçebilirsin.')),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'alerts.dart';
 import 'algorithm.dart';
@@ -101,29 +102,44 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: AppSettings.instance,
-      builder: (_, __) => Scaffold(
-      body: SafeArea(
-        child: IndexedStack(
-            key: ValueKey(AppSettings.instance.lang),
-            index: tab,
-            children: [
-          StatsPage(active: tab == 0),
-          HomePage(),
-          SensorPage(),
-          SettingsPage(),
-        ]),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.bar_chart), label: tr('İstatistikler')),
-          NavigationDestination(icon: const Icon(Icons.show_chart), label: tr('Ana sayfa')),
-          NavigationDestination(icon: const Icon(Icons.sensors), label: tr('Sensör')),
-          NavigationDestination(icon: const Icon(Icons.settings), label: tr('Ayarlar')),
-        ],
-      ),
-    ),
+      builder: (_, __) {
+        final midnight = AppSettings.instance.midnight;
+        final tabs = [
+          (Icons.bar_chart, tr('İstatistikler')),
+          (Icons.show_chart, tr('Ana sayfa')),
+          (Icons.sensors, tr('Sensör')),
+          (Icons.settings, tr('Ayarlar')),
+        ];
+        void select(int i) => setState(() => tab = i);
+        final scaffold = Scaffold(
+          body: SafeArea(
+            child: IndexedStack(
+                key: ValueKey(AppSettings.instance.lang),
+                index: tab,
+                children: [
+                  StatsPage(active: tab == 0),
+                  HomePage(),
+                  SensorPage(),
+                  SettingsPage(),
+                ]),
+          ),
+          bottomNavigationBar: midnight
+              ? MidnightNavBar(selected: tab, onSelected: select, items: tabs)
+              : NavigationBar(
+                  selectedIndex: tab,
+                  onDestinationSelected: select,
+                  destinations: [
+                    for (final (icon, label) in tabs)
+                      NavigationDestination(icon: Icon(icon), label: label),
+                  ],
+                ),
+        );
+        // Telefon açık moddayken de durum çubuğu yazıları okunsun.
+        return midnight
+            ? AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle.light, child: scaffold)
+            : scaffold;
+      },
     );
   }
 }
