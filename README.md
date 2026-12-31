@@ -146,22 +146,38 @@ Gluvo is an independent, unofficial project. It is not affiliated with, endorsed
 
 ## Copyright & License
 
-© 2026 liongame4334.
+Copyright (c) 2026 liongame4334.
 
 Gluvo is an independent project based on
 JugglucoNG components.
 
-This project includes third-party code
-licensed under GNU GPL-3.0.
+This project includes code derived from
+JugglucoNG and is distributed under the
+GNU General Public License v3.0 (GPL-3.0).
 
-Original Gluvo branding, logo and independently
-created visual assets are owned by their
-respective copyright holders.
+Original JugglucoNG project:
+https://github.com/pannal/JugglucoNG
 
-Third-party components retain their original
-licenses and copyright notices.
+Gluvo contains original branding, visual assets,
+interface designs and other contributions
+created by liongame4334.
 
-See LICENSE for details.
+Third-party components retain their respective
+copyright notices and license terms.
+
+See LICENSE for the complete license.
+
+
+## Modification Notice
+
+Gluvo is a modified and independently developed
+project based on JugglucoNG components.
+
+Modifications and original development by
+liongame4334.
+
+First Gluvo development: 2026.
+
 
 
 
