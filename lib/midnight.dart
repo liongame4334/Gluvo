@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_icon.dart';
 import 'l10n.dart';
+import 'motion.dart';
 import 'store.dart';
 
 /// İkinci tema: "Gece Mavisi".
@@ -108,7 +109,10 @@ class MidnightHeader extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Gluvo', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
               Row(children: [
-                Icon(Icons.circle, size: 10, color: connected ? midnightGood : midnightLow),
+                Pulse(
+                    active: connected,
+                    child: Icon(Icons.circle,
+                        size: 10, color: connected ? midnightGood : midnightLow)),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(subtitle,
@@ -143,10 +147,13 @@ class MidnightSegments extends StatelessWidget {
         child: Row(children: [
           for (final (label, selected, onTap) in items)
             Expanded(
-              child: Material(
-                color: selected ? _blue : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
+              child: AnimatedContainer(
+                duration: motion(context, 260),
+                decoration: BoxDecoration(
+                  color: selected ? _blue : _blue.withAlpha(0),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Material(type: MaterialType.transparency, child: InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: onTap,
                   child: SizedBox(
@@ -167,7 +174,7 @@ class MidnightSegments extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
+                )),
               ),
             ),
         ]),
@@ -237,10 +244,11 @@ class MidnightNavBar extends StatelessWidget {
                     child: InkWell(
                       onTap: () => onSelected(i),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
+                        AnimatedContainer(
+                            duration: motion(context),
                             height: 3,
                             margin: const EdgeInsets.symmetric(horizontal: 12),
-                            color: i == selected ? _blue : Colors.transparent),
+                            color: i == selected ? _blue : _blue.withAlpha(0)),
                         const SizedBox(height: 8),
                         Icon(items[i].$1, size: 28, color: i == selected ? _blue : _muted),
                         const SizedBox(height: 2),
@@ -298,11 +306,12 @@ class MidnightCard extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: Text(value,
-                              style: TextStyle(
-                                  fontSize: 68,
-                                  fontWeight: FontWeight.w800,
-                                  color: angle == null ? _muted : Colors.white)),
+                          child: Swap(value,
+                              child: Text(value,
+                                  style: TextStyle(
+                                      fontSize: 68,
+                                      fontWeight: FontWeight.w800,
+                                      color: angle == null ? _muted : Colors.white))),
                         ),
                       ),
                     ),
@@ -310,8 +319,10 @@ class MidnightCard extends StatelessWidget {
                       SizedBox(
                         width: 58,
                         child: Column(children: [
-                          Transform.rotate(
-                              angle: angle! * 3.14159265 / 180,
+                          AnimatedRotation(
+                              turns: angle! / 360,
+                              duration: motion(context, 500),
+                              curve: Curves.easeOutBack,
                               child: Icon(Icons.arrow_forward, size: 40, color: _blue)),
                           FittedBox(
                               child: Text(trend, style: TextStyle(color: _blue))),

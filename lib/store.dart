@@ -102,6 +102,7 @@ class AppSettings extends ChangeNotifier {
   bool get signalAlarm => prefs.getBool('signal_alarm') ?? false;
   bool get notifyEveryReading => prefs.getBool('notify_reading') ?? false;
   bool get notifySound => prefs.getBool('notify_sound') ?? false;
+  bool get notifyTrend => prefs.getBool('notify_trend') ?? true;
   double get lowLimit => (prefs.getInt('low_limit') ?? 70).toDouble();
   double get highLimit => (prefs.getInt('high_limit') ?? 250).toDouble();
   int get repeatMinutes => prefs.getInt('repeat_min') ?? 15;

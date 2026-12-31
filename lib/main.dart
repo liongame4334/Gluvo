@@ -7,6 +7,7 @@ import 'algorithm.dart';
 import 'home_page.dart';
 import 'insulin.dart';
 import 'l10n.dart';
+import 'motion.dart';
 import 'live_activity.dart';
 import 'midnight.dart';
 import 'onboarding.dart';
@@ -118,7 +119,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           // Gece Mavisi'nde arkadaki geçişli zemin görünsün.
           backgroundColor: midnight ? Colors.transparent : null,
           body: SafeArea(
-            child: IndexedStack(
+            child: Replay(trigger: tab, child: IndexedStack(
                 key: ValueKey(AppSettings.instance.lang),
                 index: tab,
                 children: [
@@ -126,7 +127,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   HomePage(),
                   SensorPage(),
                   SettingsPage(),
-                ]),
+                ])),
           ),
           bottomNavigationBar: midnight
               ? MidnightNavBar(selected: tab, onSelected: select, items: tabs)

@@ -84,6 +84,8 @@ const _t = <String, List<String>>{
   'İlk yeni veriden sonra devreye girer': ['Active after the first new reading', 'Aktiv nach dem ersten neuen Wert', 'Se activa tras la primera lectura nueva'],
   'Kaç dakika sonra': ['After how many minutes', 'Nach wie vielen Minuten', 'Después de cuántos minutos'],
   'Yeni veride bildirim': ['Notify on new reading', 'Mitteilung bei neuem Wert', 'Avisar con cada lectura'],
+  'Eğilim oku ve delta': ['Trend arrow and delta', 'Trendpfeil und Delta', 'Flecha de tendencia y delta'],
+  'Ölçüm bildirimlerinde ve şeker alarmlarında gösterilir.': ['Shown in reading notifications and glucose alarms.', 'Wird in Wertmitteilungen und Zuckeralarmen angezeigt.', 'Se muestra en las notificaciones y alarmas de glucosa.'],
   'Bildirim sesi': ['Notification sound', 'Mitteilungston', 'Sonido de notificación'],
   'Bildirimi sil (saniye sonra)': ['Clear notification (after seconds)', 'Mitteilung löschen (nach Sekunden)', 'Borrar notificación (tras segundos)'],
   'Akıllı saatte her ölçümün yeni bildirim olarak gelmesi için. Alarmlar silinmez.': ['So each reading arrives as new on your smartwatch. Alarms are not cleared.', 'Damit jeder Wert auf der Smartwatch neu erscheint. Alarme bleiben.', 'Para que cada lectura llegue como nueva al reloj. Las alarmas no se borran.'],

@@ -1,4 +1,5 @@
 import 'l10n.dart';
+import 'metrics.dart';
 import 'dart:async';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -85,7 +86,8 @@ class Alerts {
     if (now.difference(r.time).inMinutes >= 3 || r.timeMs <= _lastReadingMs) return;
     _lastReadingMs = r.timeMs;
 
-    final value = '${_s.format(r)} ${_s.unit}';
+    // Değerin yanına eğilim oku ve son ~5 dakikadaki fark (delta).
+    final value = '${_s.format(r)} ${_s.unit}${_s.notifyTrend ? _trendText(r) : ''}';
     bool due(DateTime? last, int minutes) =>
         last == null || now.difference(last).inSeconds >= minutes * 60 - 20;
 
@@ -138,6 +140,26 @@ class Alerts {
   }
 
   Future<void> cancelSignalLoss() => _plugin.cancel(_idSignal);
+
+  /// Örn. " ↗ +6". Yeterli veri yoksa ilgili parça yazılmaz.
+  String _trendText(Reading r) {
+    final t = Trend.of(r);
+    final v = t.velocity; // mg/dL / dakika
+    final d = t.delta;
+    final arrow = v == null
+        ? ''
+        : v >= 2
+            ? ' ↑'
+            : v >= 1
+                ? ' ↗'
+                : v > -1
+                    ? ' →'
+                    : v > -2
+                        ? ' ↘'
+                        : ' ↓';
+    final delta = d == null ? '' : ' ${d >= 0 ? '+' : '-'}${_s.formatMgdl(d.abs())}';
+    return '$arrow$delta';
+  }
 
   String _hm(DateTime t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

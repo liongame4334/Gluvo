@@ -460,6 +460,12 @@ class NotificationPage extends StatelessWidget {
                 onChanged: (v) => _enable(context, 'notify_reading', v),
               ),
               SwitchListTile(
+                title: Text(tr('Eğilim oku ve delta')),
+                subtitle: Text(tr('Ölçüm bildirimlerinde ve şeker alarmlarında gösterilir.')),
+                value: s.notifyTrend,
+                onChanged: (v) => s.setBool('notify_trend', v),
+              ),
+              SwitchListTile(
                 title: Text(tr('Bildirim sesi')),
                 value: s.notifySound,
                 onChanged: (v) => s.setBool('notify_sound', v),

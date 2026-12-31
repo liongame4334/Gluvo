@@ -13,6 +13,7 @@ import 'midnight.dart';
 import 'sensor_service.dart';
 import 'smoothing.dart';
 import 'l10n.dart';
+import 'motion.dart';
 import 'store.dart';
 
 class HomePage extends StatefulWidget {
@@ -76,7 +77,8 @@ class _HomePageState extends State<HomePage> {
         .of(ReadingStore.keyFor(SensorService.instance.sensorId))
         .isNotEmpty;
     final d = trend.delta;
-    return Container(
+    return AnimatedContainer(
+      duration: motion(context),
       height: 132,
       padding: const EdgeInsets.fromLTRB(28, 8, 16, 8),
       decoration: BoxDecoration(
@@ -91,14 +93,17 @@ class _HomePageState extends State<HomePage> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(latest == null ? '---' : s.format(latest),
-                    style: TextStyle(fontSize: 72, color: scheme.onPrimaryContainer)),
+                child: Swap(latest == null ? '---' : s.format(latest),
+                    child: Text(latest == null ? '---' : s.format(latest),
+                        style: TextStyle(fontSize: 72, color: scheme.onPrimaryContainer))),
               ),
             ),
             if (!old)
               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Transform.rotate(
-                  angle: trend.angle * math.pi / 180,
+                AnimatedRotation(
+                  turns: trend.angle / 360,
+                  duration: motion(context, 500),
+                  curve: Curves.easeOutBack,
                   child: Icon(Icons.arrow_forward, size: 46, color: scheme.onPrimaryContainer),
                 ),
                 if (d != null)
@@ -149,10 +154,15 @@ class _HomePageState extends State<HomePage> {
         height: 132,
         color: scheme.surfaceContainerHigh,
         child: Stack(children: [
-          FractionallySizedBox(
-            widthFactor: progress,
-            heightFactor: 1,
-            child: ColoredBox(color: colorGood.withAlpha(60)),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: progress),
+            duration: motion(context, 800),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, __) => FractionallySizedBox(
+              widthFactor: v,
+              heightFactor: 1,
+              child: ColoredBox(color: colorGood.withAlpha(60)),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 8, 10, 8),
@@ -161,8 +171,10 @@ class _HomePageState extends State<HomePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Icon(connected ? Icons.graphic_eq : Icons.sensors_off,
-                        color: connected ? noiseColor : colorLow, size: 20),
+                    Pulse(
+                        active: connected,
+                        child: Icon(connected ? Icons.graphic_eq : Icons.sensors_off,
+                            color: connected ? noiseColor : colorLow, size: 20)),
                     const SizedBox(width: 6),
                     Text(noise == null ? '-' : noise.toStringAsFixed(1).replaceAll('.', ','),
                         style: TextStyle(color: noiseColor, fontSize: 15)),
@@ -262,18 +274,24 @@ class _HomePageState extends State<HomePage> {
 
   Widget _rangeBar() {
     final scheme = Theme.of(context).colorScheme;
-    Widget button(Widget child, bool selected, VoidCallback onTap, {int flex = 2}) => Expanded(
-          flex: flex,
+    Widget button(Widget child, bool selected, VoidCallback onTap, {int flex = 2}) => TweenAnimationBuilder<double>(
+          tween: Tween(end: flex * 100.0),
+          duration: motion(context),
+          curve: Curves.easeOutCubic,
+          builder: (_, f, child) => Expanded(flex: f.round(), child: child!),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Material(
-              color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(selected ? 20 : 8),
-              child: InkWell(
+            child: AnimatedContainer(
+              duration: motion(context),
+              decoration: BoxDecoration(
+                color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(selected ? 20 : 8),
+              ),
+              child: Material(type: MaterialType.transparency, child: InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: onTap,
                 child: SizedBox(height: 40, child: Center(child: child)),
-              ),
+              )),
             ),
           ),
         );
@@ -366,8 +384,11 @@ class _HomePageState extends State<HomePage> {
         Container(
           width: 5,
           alignment: Alignment.bottomCenter,
-          child: FractionallySizedBox(
-            heightFactor: share,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: share),
+            duration: motion(context, 700),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, child) => FractionallySizedBox(heightFactor: v, child: child),
             child: Container(
                 decoration: BoxDecoration(
                     color: colorGood, borderRadius: BorderRadius.circular(3))),
@@ -520,7 +541,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 16),
             SizedBox(
               height: 340,
-              child: GlucoseChart(
+              child: Replay(trigger: hours, wipe: true, child: GlucoseChart(
                 readings: readings,
                 start: start,
                 end: end,
@@ -530,7 +551,7 @@ class _HomePageState extends State<HomePage> {
                 fingersticks: service.hasSensor
                     ? Calibrations.instance.of(ReadingStore.keyFor(service.sensorId))
                     : const [],
-              ),
+              )),
             ),
             if (!live)
               TextButton.icon(
