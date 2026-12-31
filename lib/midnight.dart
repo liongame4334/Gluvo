@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'l10n.dart';
 import 'store.dart';
 
@@ -101,7 +102,7 @@ class MidnightHeader extends StatelessWidget {
         child: Row(children: [
           ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.asset('assets/icon/AppIcon.png', width: 48, height: 48)),
+              child: Image.asset(appIconAsset, width: 48, height: 48)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

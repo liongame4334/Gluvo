@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'alerts.dart';
+import 'app_icon.dart';
 import 'algorithm.dart';
 import 'home_page.dart';
 import 'insulin.dart';
@@ -32,6 +33,7 @@ Future<void> main() async {
   }
   Algorithm.instance.update(); // arka planda hesaplar
   SensorService.instance.init();
+  s.addListener(syncAppIcon);
   runApp(const JugglucoApp());
 }
 
@@ -95,6 +97,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       SensorService.instance.resume();
       LiveActivity.update();
       Insulin.instance.sync();
+      syncAppIcon();
     }
   }
 
