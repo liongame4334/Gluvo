@@ -146,15 +146,21 @@ Gluvo is an independent, unofficial project. It is not affiliated with, endorsed
 
 ## Copyright & License
 
-© 2026 liongame4334. All Rights Reserved.
+Gluvo © 2026 liongame4334.
 
-Gluvo is proprietary software. Its source code
-is publicly available for viewing only.
+Gluvo is based on JugglucoNG and includes
+code derived from the original project.
 
-Copying, modifying, adapting or redistributing
-this project without written permission is prohibited.
+This project is distributed under the
+GNU General Public License v3.0 (GPL-3.0).
 
-See the LICENSE file for details.
+Original project:
+https://github.com/pannal/JugglucoNG
+
+Gluvo name, logo and original visual assets
+belong to their respective copyright holders.
+
+See LICENSE for full license terms.
 
 
 <div align="center">
