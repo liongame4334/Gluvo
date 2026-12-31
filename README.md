@@ -141,6 +141,22 @@ Gluvo is an independent, unofficial project. It is not affiliated with, endorsed
 
 ---
 
+
+---
+
+## Copyright & License
+
+© 2026 liongame4334. All Rights Reserved.
+
+Gluvo is proprietary software. Its source code
+is publicly available for viewing only.
+
+Copying, modifying, adapting or redistributing
+this project without written permission is prohibited.
+
+See the LICENSE file for details.
+
+
 <div align="center">
   <strong>GLUVO</strong><br />
   <sub>Glucose, Connected.</sub>
