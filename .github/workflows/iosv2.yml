@@ -26,6 +26,14 @@ jobs:
           rm -f $SET/*.png
           cp assets/icon/AppIcon.png $SET/AppIcon.png
           echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $SET/Contents.json
+          # Renge göre alternatif simgeler
+          for i in 0 2 3 4 5 6; do
+            ALT=ios/Runner/Assets.xcassets/Icon$i.appiconset
+            mkdir -p $ALT
+            cp assets/icon/Icon$i.png $ALT/Icon$i.png
+            echo '{"images":[{"filename":"Icon'$i'.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $ALT/Contents.json
+          done
+          sed -i '' 's/ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;/& ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;/g' ios/Runner.xcodeproj/project.pbxproj
 
       - name: iOS minimum surum 15.5
         run: |
