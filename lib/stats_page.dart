@@ -284,7 +284,7 @@ class _StatsPageState extends State<StatsPage> {
         ),
         const Divider(height: 1),
         Table(
-          border: TableBorder.symmetric(inside: const BorderSide(color: midnightLine)),
+          border: TableBorder.symmetric(inside: BorderSide(color: midnightLine)),
           children: [
             TableRow(children: [
               cell(tr('Ortalama'), s.formatMgdl(st.mean), unit: s.unit),

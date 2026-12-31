@@ -9,7 +9,10 @@ class ThemePicker extends StatelessWidget {
   const ThemePicker({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: AppSettings.instance, builder: (context, _) => _content(context));
+
+  Widget _content(BuildContext context) {
     final s = AppSettings.instance;
     final accent = AppSettings.colors[s.colorIndex];
     final light = s.themeMode == ThemeMode.light ||
@@ -30,7 +33,7 @@ class ThemePicker extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: _Preview(
-            name: tr('Gece Mavisi'),
+            name: 'Kinetix',
             selected: s.midnight,
             onTap: () => s.setBool('midnight', true),
             background: midnightBg,
@@ -39,7 +42,7 @@ class ThemePicker extends StatelessWidget {
           ),
         ),
       ]),
-      // Gece Mavisi her zaman koyudur ve kendi rengini kullanır.
+      // Gece Mavisi her zaman koyudur; yalnızca rengi değişir.
       if (!s.midnight) ...[
         const SizedBox(height: 16),
         SegmentedButton<ThemeMode>(
@@ -51,19 +54,20 @@ class ThemePicker extends StatelessWidget {
           selected: {s.themeMode},
           onSelectionChanged: (v) => s.setTheme(v.first),
         ),
-        ListTile(title: Text(tr('Uygulama rengi'))),
-        Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 12, children: [
-          for (var i = 0; i < AppSettings.colors.length; i++)
-            InkWell(
-              onTap: () => s.setColor(i),
-              child: CircleAvatar(
-                backgroundColor: AppSettings.colors[i],
-                child:
-                    s.colorIndex == i ? const Icon(Icons.check, color: Colors.white) : null,
-              ),
-            ),
-        ]),
       ],
+      ListTile(title: Text(tr('Uygulama rengi'))),
+      Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 12, children: [
+        for (var i = 0; i < AppSettings.colors.length; i++)
+          InkWell(
+            onTap: () => s.midnight ? s.setNumber('midnight_color', i) : s.setColor(i),
+            child: CircleAvatar(
+              backgroundColor: AppSettings.colors[i],
+              child: (s.midnight ? s.midnightColorIndex : s.colorIndex) == i
+                  ? const Icon(Icons.check, color: Colors.white)
+                  : null,
+            ),
+          ),
+      ]),
     ]);
   }
 }

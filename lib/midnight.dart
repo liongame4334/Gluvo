@@ -1,12 +1,28 @@
 import 'package:flutter/material.dart';
 import 'l10n.dart';
+import 'store.dart';
 
 /// İkinci tema: "Gece Mavisi".
-const _bg = Color(0xFF0B1220), _card = Color(0xFF162133);
-const _line = Color(0xFF2A3A52), _blue = Color(0xFF3B82F6), _muted = Color(0xFF94A3B8);
+/// Temanın renkleri seçilen renge göre döner. Mavi seçiliyken ilk tasarımla aynıdır.
+Color _tint(int base) {
+  final s = AppSettings.instance;
+  final shift = HSLColor.fromColor(AppSettings.colors[s.midnightColorIndex]).hue -
+      HSLColor.fromColor(Colors.blue).hue;
+  final hsl = HSLColor.fromColor(Color(base));
+  return hsl.withHue((hsl.hue + shift + 360) % 360).toColor();
+}
 
-const midnightBg = _bg, midnightCardColor = _card, midnightLine = _line;
-const midnightBlue = _blue, midnightMuted = _muted;
+Color get _bg => _tint(0xFF0B1220);
+Color get _card => _tint(0xFF162133);
+Color get _line => _tint(0xFF2A3A52);
+Color get _blue => _tint(0xFF3B82F6);
+const _muted = Color(0xFF94A3B8);
+
+Color get midnightBg => _bg;
+Color get midnightCardColor => _card;
+Color get midnightLine => _line;
+Color get midnightBlue => _blue;
+const midnightMuted = _muted;
 const midnightHigh = Color(0xFFFBBF24), midnightInRange = Color(0xFF93B4FF);
 const midnightLow = Color(0xFFEF4444), midnightGood = Color(0xFF10B981);
 const midnightVeryHigh = Color(0xFFF97316), midnightVeryLow = Color(0xFFB91C1C);
@@ -14,8 +30,8 @@ const midnightVeryHigh = Color(0xFFF97316), midnightVeryLow = Color(0xFFB91C1C);
 ThemeData midnightTheme() {
   final scheme = ColorScheme.fromSeed(seedColor: _blue, brightness: Brightness.dark).copyWith(
     primary: _blue, onPrimary: Colors.white,
-    primaryContainer: const Color(0xFF1E3A6E), onPrimaryContainer: Colors.white,
-    surface: _bg, surfaceContainer: const Color(0xFF111B2C),
+    primaryContainer: _tint(0xFF1E3A6E), onPrimaryContainer: Colors.white,
+    surface: _bg, surfaceContainer: _tint(0xFF111B2C),
     surfaceContainerHigh: _card, surfaceContainerHighest: _card,
     onSurfaceVariant: _muted, outlineVariant: _line,
   );
@@ -23,16 +39,45 @@ ThemeData midnightTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: _bg,
-    appBarTheme: const AppBarTheme(backgroundColor: _bg),
+    appBarTheme: AppBarTheme(backgroundColor: _bg),
     cardTheme: CardThemeData(
       color: _card,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18), side: const BorderSide(color: _line)),
+          borderRadius: BorderRadius.circular(18), side: BorderSide(color: _line)),
     ),
-    dividerTheme: const DividerThemeData(color: _line),
-    navigationBarTheme: const NavigationBarThemeData(
-        backgroundColor: _bg, indicatorColor: Color(0xFF172A4D)),
+    dividerTheme: DividerThemeData(color: _line),
+    navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: _bg, indicatorColor: _tint(0xFF172A4D)),
   );
+}
+
+/// Ana ekranın arka planı: üstte hafif mavi, aşağı doğru zemin rengine döner.
+class MidnightBackground extends StatelessWidget {
+  final Widget child;
+  const MidnightBackground({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_tint(0xFF12213D), _tint(0xFF0F1A2F), _bg],
+            stops: [0.0, 0.5, 1.0],
+          ),
+        ),
+        child: DecoratedBox(
+          // Sol üstten yayılan yumuşak mavi ışık.
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(-0.7, -0.85),
+              radius: 1.2,
+              colors: [_blue.withAlpha(38), _blue.withAlpha(0)],
+            ),
+          ),
+          child: child,
+        ),
+      );
 }
 
 /// Sekmelerin ortak başlığı: simge, ad, alt yazı ve isteğe bağlı + düğmesi.
@@ -52,7 +97,7 @@ class MidnightHeader extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _line))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _line))),
         child: Row(children: [
           ClipRRect(
               borderRadius: BorderRadius.circular(12),
@@ -76,7 +121,7 @@ class MidnightHeader extends StatelessWidget {
           IconButton.outlined(
               onPressed: onAdd,
               tooltip: addTooltip ?? tr('Ekle'),
-              icon: const Icon(Icons.add, color: _blue)),
+              icon: Icon(Icons.add, color: _blue)),
         ]),
       );
 }
@@ -179,7 +224,7 @@ class MidnightNavBar extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: _bg,
         child: DecoratedBox(
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: _line))),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: _line))),
           child: SafeArea(
             top: false,
             child: Row(children: [
@@ -266,9 +311,9 @@ class MidnightCard extends StatelessWidget {
                         child: Column(children: [
                           Transform.rotate(
                               angle: angle! * 3.14159265 / 180,
-                              child: const Icon(Icons.arrow_forward, size: 40, color: _blue)),
+                              child: Icon(Icons.arrow_forward, size: 40, color: _blue)),
                           FittedBox(
-                              child: Text(trend, style: const TextStyle(color: _blue))),
+                              child: Text(trend, style: TextStyle(color: _blue))),
                         ]),
                       ),
                   ]),
@@ -282,7 +327,7 @@ class MidnightCard extends StatelessWidget {
                   ),
                 ]),
               ),
-              const VerticalDivider(width: 24, color: _line),
+              VerticalDivider(width: 24, color: _line),
               Expanded(
                 flex: 5,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

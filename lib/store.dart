@@ -72,6 +72,10 @@ class AppSettings extends ChangeNotifier {
   ];
   int colorIndex = 0;
 
+  // Gece Mavisi'nin rengi ayrı saklanır; varsayılanı mavi.
+  int get midnightColorIndex =>
+      (prefs.getInt('midnight_color') ?? 1).clamp(0, colors.length - 1);
+
   void setTheme(ThemeMode v) {
     themeMode = v;
     prefs.setString('theme', v.name);

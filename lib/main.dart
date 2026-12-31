@@ -112,6 +112,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ];
         void select(int i) => setState(() => tab = i);
         final scaffold = Scaffold(
+          // Gece Mavisi'nde arkadaki geçişli zemin görünsün.
+          backgroundColor: midnight ? Colors.transparent : null,
           body: SafeArea(
             child: IndexedStack(
                 key: ValueKey(AppSettings.instance.lang),
@@ -137,7 +139,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         // Telefon açık moddayken de durum çubuğu yazıları okunsun.
         return midnight
             ? AnnotatedRegion<SystemUiOverlayStyle>(
-                value: SystemUiOverlayStyle.light, child: scaffold)
+                value: SystemUiOverlayStyle.light,
+                child: MidnightBackground(child: scaffold))
             : scaffold;
       },
     );
