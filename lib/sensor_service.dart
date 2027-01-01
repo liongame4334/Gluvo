@@ -49,6 +49,7 @@ class SensorService extends ChangeNotifier {
   Timer? _retryTimer;
   Timer? _loadingTimer;
   Timer? _batteryTimer;
+  Timer? _watchdog;
   BluetoothCharacteristic? _batteryChar;
   int _session = 0; // eski bağlantı denemelerini geçersiz kılmak için
   int _lastIndex = 1;
@@ -63,7 +64,9 @@ class SensorService extends ChangeNotifier {
     if (r == null) return null;
     final key = ReadingStore.keyFor(sensorId);
     final v = _store.base(key, r);
-    return v == null ? null : Calibrations.instance.apply(key, v);
+    // 0 ya da geçersiz değer gerçek ölçüm sayılmaz.
+    if (v == null || !(v.mgdl > 0)) return null;
+    return Calibrations.instance.apply(key, v);
   }
 
   void init() {
@@ -124,6 +127,7 @@ class SensorService extends ChangeNotifier {
     _session++;
     _retryTimer?.cancel();
     _batteryTimer?.cancel();
+    _watchdog?.cancel();
     _batteryChar = null;
     _stopLoading();
     await _dataSub?.cancel();
@@ -150,6 +154,7 @@ class SensorService extends ChangeNotifier {
     bool stale() => session != _session;
 
     _retryTimer?.cancel();
+    _watchdog?.cancel();
     link = LinkState.connecting;
     notifyListeners();
 
@@ -239,14 +244,35 @@ class SensorService extends ChangeNotifier {
       await _dataSub?.cancel();
       _dataSub = notify.onValueReceived.listen(_onData);
       device.cancelWhenDisconnected(_dataSub!);
-      link = LinkState.connected;
       addLog(tr('Bildirimler açık, kimlik doğrulama gönderiliyor'));
+      // Yanıt gelmezse bağlantıyı baştan kur.
+      _armWatchdog(const Duration(seconds: 30));
       await _send(SibionicsProtocol.buildAuthPacket(mac, key), 'auth');
     } catch (e) {
       if (stale()) return; // koptuysa iOS zaten yeniden bağlanacak
       addLog(trf('HATA: {0}', [e]));
       _retryLater();
     }
+  }
+
+  /// Süre dolana kadar beklenen yanıt ya da veri gelmezse yeniden bağlan.
+  /// iOS uygulamayı uyutmuşsa sayaç ancak uyanınca çalışır.
+  void _armWatchdog(Duration wait) {
+    _watchdog?.cancel();
+    final session = _session;
+    _watchdog = Timer(wait, () {
+      if (session != _session || !wantConnected) return;
+      addLog(tr('Sensörden yanıt yok; yeniden bağlanılıyor'));
+      _retryLater();
+    });
+  }
+
+  /// Sensör yanıt veriyor: artık gerçekten bağlıyız.
+  void _markAlive() {
+    link = LinkState.connected;
+    // Sensör dakikada bir kayıt gönderir.
+    _armWatchdog(const Duration(minutes: 4));
+    notifyListeners();
   }
 
   /// Bağlıyken bir şey ters gittiyse bağlantıyı baştan kur.
@@ -284,6 +310,7 @@ class SensorService extends ChangeNotifier {
   }
 
   void _onLinkLost() {
+    _watchdog?.cancel();
     _batteryTimer?.cancel();
     _batteryChar = null;
     _stopLoading();
@@ -311,6 +338,7 @@ class SensorService extends ChangeNotifier {
       await c.write(data, withoutResponse: noResp);
     } catch (e) {
       addLog(trf('YAZMA HATASI: {0}', [e]));
+      if (c == _writeChar) await _retryLater();
     }
   }
 
@@ -341,6 +369,7 @@ class SensorService extends ChangeNotifier {
       addLog(trf('Yanıt: {0}', [r.handshake]));
       switch (r.handshake!) {
         case ResponseType.authAccepted:
+          _markAlive();
           addLog(tr('*** KİMLİK DOĞRULAMA KABUL EDİLDİ ***'));
           _startLoading(20);
           // Önce el sıkışma bitsin, sonra pil okunsun; saatte bir yenilensin.
@@ -371,6 +400,7 @@ class SensorService extends ChangeNotifier {
 
   void _onEntries(List<V120Entry> list) {
     if (list.isEmpty) return;
+    _markAlive();
     if (lastEntry == null || list.last.index >= lastEntry!.index) {
       lastEntry = list.last;
     }
@@ -393,10 +423,23 @@ class SensorService extends ChangeNotifier {
 
     addLog(trf('Paket: #{0}-#{1} ({2} kayıt)', [list.first.index, list.last.index, list.length]));
     // Algoritma seçiliyse önce hesapla, sonra yükle.
-    Algorithm.instance.update().then((_) async {
+    Algorithm.instance.update().catchError((Object e) {
+      addLog(trf('HATA: {0}', [e]));
+    }).then((_) async {
       _queueUpload(list);
       final measured = latest;
-      if (measured == null) return;
+      if (measured == null) {
+        // Değer hesaplanamadı: alarm sessizce atlanmasın.
+        final newest = _store.latest(sensorId);
+        if (newest != null) {
+          try {
+            await Alerts.instance.onUnreadable(newest.time);
+          } catch (e) {
+            addLog(trf('Bildirim hatası: {0}', [e]));
+          }
+        }
+        return;
+      }
       // Çok düşük değerler yumuşatmayla gizlenmesin.
       final r = measured.mgdl < 54 ? measured : Smoothing.current(measured)!;
       await LiveActivity.update();

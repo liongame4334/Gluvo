@@ -20,7 +20,7 @@ class AppSettings extends ChangeNotifier {
   String nsUrl = '';
   String nsSecret = '';
   bool nsEnabled = false;
-  bool useOriginal = false;
+  bool useOriginal = true;
   // JugglucoNG'nin EU sensör için yedek değeri (YMWD016F kodu).
   double sensitivity = 1.58;
 
@@ -41,7 +41,7 @@ class AppSettings extends ChangeNotifier {
     nsUrl = prefs.getString('ns_url') ?? '';
     nsSecret = prefs.getString('ns_secret') ?? '';
     nsEnabled = prefs.getBool('ns_enabled') ?? false;
-    useOriginal = prefs.getBool('use_original') ?? false;
+    useOriginal = prefs.getBool('use_original') ?? true;
     sensitivity = prefs.getDouble('sensitivity') ?? 1.58;
   }
 

@@ -15,11 +15,11 @@ class Alerts {
 
   // Ölçüm bildirimleri 100-109 arasında sırayla numara alır: saat aynı
   // numarayı "güncelleme" sayıp göstermeyebilir.
-  static const _idReading = 100, _idLow = 2, _idHigh = 3, _idSignal = 4;
+  static const _idReading = 100, _idLow = 2, _idHigh = 3, _idSignal = 4, _idUnreadable = 5;
 
   final _plugin = FlutterLocalNotificationsPlugin();
   int _lastReadingMs = 0;
-  DateTime? _lastLow, _lastHigh, _lastNotify;
+  DateTime? _lastLow, _lastHigh, _lastNotify, _lastUnreadable;
 
   AppSettings get _s => AppSettings.instance;
 
@@ -119,6 +119,22 @@ class Alerts {
     }
 
     await _scheduleSignalLoss(r);
+  }
+
+  /// Güncel kayıt geldi ama değeri okunamıyor. Düşük ya da yüksek alarmı
+  /// açık olan kullanıcı, alarmın çalışamadığını bilmeli.
+  Future<void> onUnreadable(DateTime time) async {
+    final now = DateTime.now();
+    if (!_s.lowAlarm && !_s.highAlarm) return;
+    if (now.difference(time).inMinutes >= 3) return;
+    final last = _lastUnreadable;
+    if (last != null &&
+        now.difference(last).inSeconds < _s.repeatMinutes * 60 - 20) {
+      return;
+    }
+    _lastUnreadable = now;
+    await show(_idUnreadable, tr('DEĞER OKUNAMIYOR'),
+        tr('Parmaktan ölçüp kontrol edin.'), tone: _s.tone('signal'));
   }
 
   /// Her veride ileri tarihe kurulur; veri gelmezse iOS kendisi gösterir.

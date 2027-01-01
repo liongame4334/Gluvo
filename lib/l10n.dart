@@ -309,6 +309,8 @@ const _t = <String, List<String>>{
   'ÖMÜR VE PİL': ['LIFESPAN & BATTERY', 'LAUFZEIT & BATTERIE', 'DURACIÓN Y BATERÍA'],
   'TEKNİK AYRINTILAR': ['TECHNICAL DETAILS', 'TECHNISCHE DETAILS', 'DETALLES TÉCNICOS'],
   'Sensör bilgileri': ['Sensor telemetry', 'Sensordaten', 'Datos del sensor'],
+  'Sensörden yanıt yok; yeniden bağlanılıyor': ['No response from sensor; reconnecting', 'Keine Antwort vom Sensor; Verbindung wird neu aufgebaut', 'El sensor no responde; reconectando'],
+  'DEĞER OKUNAMIYOR': ['READING UNAVAILABLE', 'KEIN GÜLTIGER WERT', 'LECTURA NO DISPONIBLE'],
 };
 
 String trf(String key, List<Object?> args) {
